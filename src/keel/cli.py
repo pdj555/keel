@@ -1,0 +1,107 @@
+"""keel command-line interface.
+
+    keel run suite.py                         # evaluate and print a report
+    keel run suite.py --markdown              # full markdown report
+    keel run suite.py --baseline base.json    # compare; exit 1 on regression
+    keel run suite.py --baseline base.json --update-baseline   # write baseline
+
+A suite file is any Python file that defines, at module level:
+    suite  - a keel.Suite
+    cases  - a list of keel.Case
+    agent  - the callable under test
+
+Exit code is 1 on a regression so it drops straight into CI.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import sys
+from typing import Optional
+
+from .baseline import compare
+
+
+def _load_module(path: str):
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"suite file not found: {path}")
+    spec = importlib.util.spec_from_file_location("keel_user_suite", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"could not load suite file: {path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["keel_user_suite"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _require(mod, attr: str):
+    if not hasattr(mod, attr):
+        raise AttributeError(
+            f"suite file must define '{attr}' at module level (found: "
+            f"{', '.join(n for n in vars(mod) if not n.startswith('_')) or 'nothing'})"
+        )
+    return getattr(mod, attr)
+
+
+def _run(args) -> int:
+    mod = _load_module(args.path)
+    suite = _require(mod, "suite")
+    cases = _require(mod, "cases")
+    agent = _require(mod, "agent")
+
+    report = suite.evaluate(cases, agent)
+    print(report.summary())
+    if args.markdown:
+        print()
+        print(report.to_markdown())
+
+    if not args.baseline:
+        return 0
+
+    if args.update_baseline or not os.path.exists(args.baseline):
+        report.save(args.baseline)
+        verb = "updated" if args.update_baseline else "created"
+        print(f"baseline {verb}: {args.baseline}")
+        return 0
+
+    diff = compare(args.baseline, report, threshold=args.threshold)
+    print()
+    print(diff.summary())
+    if not diff.ok:
+        print(diff.to_markdown())
+        return 1
+    return 0
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="keel", description="Reliability harness for LLM agents."
+    )
+    sub = parser.add_subparsers(dest="cmd")
+
+    run = sub.add_parser("run", help="evaluate a suite file")
+    run.add_argument("path", help="path to a Python file defining suite, cases, agent")
+    run.add_argument("--baseline", help="baseline JSON to compare against (or create)")
+    run.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="write the current run as the new baseline",
+    )
+    run.add_argument("--threshold", type=float, default=0.05, help="regression threshold")
+    run.add_argument("--markdown", action="store_true", help="print full markdown report")
+
+    args = parser.parse_args(argv)
+    if args.cmd != "run":
+        parser.print_help()
+        return 2
+    try:
+        return _run(args)
+    except (FileNotFoundError, ImportError, AttributeError) as exc:
+        print(f"keel: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

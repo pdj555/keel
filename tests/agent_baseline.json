@@ -1,0 +1,89 @@
+{
+  "suite": "support-agent",
+  "pass_rate": 1.0,
+  "score": 1.0,
+  "n": 3,
+  "crashes": 0,
+  "by_check": {
+    "on_topic": {
+      "pass_rate": 1.0,
+      "score": 1.0
+    },
+    "no_tool_errors": {
+      "pass_rate": 1.0,
+      "score": 1.0
+    },
+    "not_a_punt": {
+      "pass_rate": 1.0,
+      "score": 1.0
+    }
+  },
+  "cases": [
+    {
+      "label": "case[0]",
+      "passed": true,
+      "score": 1.0,
+      "outcomes": [
+        {
+          "name": "on_topic",
+          "passed": true,
+          "score": 1.0
+        },
+        {
+          "name": "no_tool_errors",
+          "passed": true,
+          "score": 1.0
+        },
+        {
+          "name": "not_a_punt",
+          "passed": true,
+          "score": 1.0
+        }
+      ]
+    },
+    {
+      "label": "case[1]",
+      "passed": true,
+      "score": 1.0,
+      "outcomes": [
+        {
+          "name": "on_topic",
+          "passed": true,
+          "score": 1.0
+        },
+        {
+          "name": "no_tool_errors",
+          "passed": true,
+          "score": 1.0
+        },
+        {
+          "name": "not_a_punt",
+          "passed": true,
+          "score": 1.0
+        }
+      ]
+    },
+    {
+      "label": "case[2]",
+      "passed": true,
+      "score": 1.0,
+      "outcomes": [
+        {
+          "name": "on_topic",
+          "passed": true,
+          "score": 1.0
+        },
+        {
+          "name": "no_tool_errors",
+          "passed": true,
+          "score": 1.0
+        },
+        {
+          "name": "not_a_punt",
+          "passed": true,
+          "score": 1.0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to keel are documented here. Format loosely follows
+[Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-07
+
+### Added
+- `keel.providers`: judge models for Anthropic (Messages API, server-side refusal
+  fallbacks on by default), OpenAI, xAI and OpenRouter (Responses API). Each
+  raises on a refusal, an incomplete response or an empty answer, so the judge
+  check fails instead of scoring a non-answer. SDKs load only when used; core
+  stays dependency-free.
+- `keel.providers.panel(...)`: median score across several judges, so one
+  model's quirks stop deciding pass/fail.
+- `action.yml`: reusable composite GitHub Action. Fails on a missing baseline,
+  writes the markdown report to the job summary, exposes a `passed` output.
+
+### Changed
+- Distribution renamed to `keel-evals`; `keel` on PyPI belongs to an unrelated
+  project. The import name stays `keel`. Install from this repository.
+
+### Fixed
+- Baseline comparisons detect individual case and check regressions even when
+  recoveries elsewhere keep aggregate scores unchanged.
+- Removed baseline cases and checks fail the regression gate.
+
+## [0.1.0] - 2026-06-05
+
+First public release.
+
+### Added
+- Core model: `Case`, `Result`, `Step`, `Recorder`, `CheckOutcome`.
+- `Suite` with decorator-based checks, weighted scoring, framework-agnostic agent
+  execution, and crash isolation.
+- Composable check helpers: `contains`, `not_contains`, `regex`, `is_json`,
+  `within`, `similarity`.
+- `Report` with summary, per-check rollup, failures, markdown and HTML rendering,
+  and JSON serialization.
+- Baselines and regression detection: `Report.save`, `compare`, `Diff` with a CI
+  `ok` gate.
+- LLM-as-judge checks via `llm_judge` (bring your own model callable).
+- `assert_no_regression` drop-in CI gate for pytest.
+- `keel` CLI (`keel run suite.py --baseline ...`) and `python -m keel`.
+- Example GitHub Action workflow.

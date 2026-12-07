@@ -1,0 +1,72 @@
+name: keel reliability gate
+description: Fail the build when an LLM agent regresses against its committed keel baseline.
+author: Preston Jones
+branding:
+  icon: anchor
+  color: gray-dark
+
+inputs:
+  suite:
+    description: Python file defining `suite`, `cases`, and `agent`.
+    required: true
+  baseline:
+    description: Committed baseline JSON. The gate fails if it is missing, so CI never silently creates one.
+    required: true
+  threshold:
+    description: Score drop that counts as a regression.
+    default: "0.05"
+  working-directory:
+    description: Directory the paths are relative to.
+    default: "."
+  python-version:
+    description: Python used to run the suite.
+    default: "3.12"
+  extra-requirements:
+    description: Extra pip requirements for the suite, e.g. "openai anthropic -r requirements.txt".
+    default: ""
+
+outputs:
+  passed:
+    description: '"true" when no regression was found.'
+    value: ${{ steps.gate.outputs.passed }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install keel
+      shell: bash
+      env:
+        EXTRA: ${{ inputs.extra-requirements }}
+      run: |
+        python -m pip install --quiet "${{ github.action_path }}"
+        if [ -n "$EXTRA" ]; then python -m pip install --quiet $EXTRA; fi
+    - name: Run keel gate
+      id: gate
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SUITE: ${{ inputs.suite }}
+        BASELINE: ${{ inputs.baseline }}
+        THRESHOLD: ${{ inputs.threshold }}
+      run: |
+        if [ ! -f "$BASELINE" ]; then
+          echo "::error file=$BASELINE::keel baseline missing. Commit it; a missing baseline would make this gate pass vacuously."
+          echo "passed=false" >> "$GITHUB_OUTPUT"
+          exit 1
+        fi
+        set +e
+        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --markdown > keel-report.md
+        status=$?
+        set -e
+        cat keel-report.md
+        cat keel-report.md >> "$GITHUB_STEP_SUMMARY"
+        if [ "$status" -eq 0 ]; then
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "passed=false" >> "$GITHUB_OUTPUT"
+          echo "::error::keel found a regression against $BASELINE. See the job summary."
+        fi
+        exit "$status"

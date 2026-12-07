@@ -1,0 +1,225 @@
+import pytest
+
+import keel
+
+
+def build(suite, agent):
+    cases = [
+        keel.Case("reset my password", expected="reset"),
+        keel.Case("cancel my plan", expected="cancel"),
+    ]
+    return suite.evaluate(cases, agent)
+
+
+def make_suite():
+    suite = keel.Suite("support")
+
+    @suite.check
+    def on_topic(case, result):
+        return keel.contains(result.text, case.expected)
+
+    @suite.check(name="specific")
+    def specific(case, result):
+        return keel.not_contains(result.text, ["probably", "not sure"])
+
+    return suite
+
+
+GOOD = {
+    "reset my password": "click reset password in settings",
+    "cancel my plan": "open billing and cancel plan",
+}
+
+
+def good_agent(q):
+    return GOOD[q.lower()]
+
+
+def bad_agent(q):
+    return "you can probably find that in settings"
+
+
+def test_compare_flags_regression():
+    suite = make_suite()
+    base = build(suite, good_agent)
+    after = build(suite, bad_agent)
+    diff = keel.compare(base, after)
+    assert not diff.ok
+    assert diff.regressions
+    assert diff.score_after < diff.score_before
+
+
+def test_compare_clean_when_unchanged():
+    suite = make_suite()
+    base = build(suite, good_agent)
+    after = build(suite, good_agent)
+    diff = keel.compare(base, after)
+    assert diff.ok
+    assert not diff.regressions
+
+
+def test_compare_detects_new_crashes():
+    suite = make_suite()
+    base = build(suite, good_agent)
+
+    def crasher(q):
+        raise ValueError("down")
+
+    after = build(suite, crasher)
+    diff = keel.compare(base, after)
+    assert not diff.ok
+    assert any("crash" in r for r in diff.regressions)
+
+
+def test_baseline_roundtrip_via_file(tmp_path):
+    suite = make_suite()
+    base = build(suite, good_agent)
+    path = tmp_path / "baseline.json"
+    base.save(str(path))
+    after = build(suite, bad_agent)
+    diff = keel.compare(str(path), after)
+    assert not diff.ok
+
+
+@pytest.mark.parametrize("names", [("reset", "cancel"), ("same", "same"), ("", "")])
+@pytest.mark.parametrize("threshold", [0.05, 1.0])
+def test_compare_rejects_case_regression_hidden_by_recovery(names, threshold):
+    suite = make_suite()
+    cases = [
+        keel.Case("reset", name=names[0], expected="reset"),
+        keel.Case("cancel", name=names[1], expected="cancel"),
+    ]
+    before = suite.evaluate(cases, lambda q: "reset")
+    after = suite.evaluate(cases, lambda q: "cancel")
+    assert before.score == after.score
+    assert before.by_check() == after.by_check()
+
+    diff = keel.compare(before, after, threshold=threshold)
+
+    assert not diff.ok
+    assert any(cases[0].label(0) in r and "on_topic" in r for r in diff.regressions)
+    assert diff.improvements
+
+
+@pytest.mark.parametrize("names", [("first", "second"), ("same", "same")])
+@pytest.mark.parametrize("threshold", [0.05, 1.0])
+def test_compare_rejects_check_regression_hidden_within_a_case(names, threshold):
+    suite = keel.Suite("checks")
+    suite.check(lambda case, result: result.output[0], name=names[0])
+    suite.check(lambda case, result: result.output[1], name=names[1])
+    cases = [keel.Case("lookup", name="lookup"), keel.Case("recovery", name="recovery")]
+    before = suite.evaluate(cases, lambda q: (q == "lookup", q != "lookup"))
+    after = suite.evaluate(cases, lambda q: (q != "lookup", q == "lookup"))
+    assert before.score == after.score
+    assert before.pass_rate == after.pass_rate == 0.0
+    assert before.by_check() == after.by_check()
+
+    diff = keel.compare(before, after, threshold=threshold)
+
+    assert not diff.ok
+    assert any("lookup" in r and names[0] in r for r in diff.regressions)
+
+
+@pytest.mark.parametrize("threshold, expected_ok", [(0.1, False), (0.125, True), (0.2, True)])
+def test_compare_applies_score_threshold_to_individual_cases(threshold, expected_ok):
+    suite = keel.Suite("scores")
+    suite.check(lambda case, result: result.output, name="quality")
+    cases = [keel.Case("a", name="a"), keel.Case("b", name="b")]
+    before = suite.evaluate(cases, lambda q: 0.875 if q == "a" else 0.625)
+    after = suite.evaluate(cases, lambda q: 0.75)
+    assert before.score == after.score == 0.75
+    assert before.pass_rate == after.pass_rate == 1.0
+
+    diff = keel.compare(before, after, threshold=threshold)
+
+    assert diff.ok is expected_ok
+
+
+def test_compare_rejects_removal_of_a_failing_case():
+    suite = make_suite()
+    before = build(suite, lambda q: "reset")
+    after = suite.evaluate([keel.Case("reset my password", expected="reset")], good_agent)
+
+    diff = keel.compare(before, after)
+
+    assert not diff.ok
+    assert any("case[1]" in r and "removed" in r for r in diff.regressions)
+
+
+@pytest.mark.parametrize("include_cases", [True, False])
+def test_compare_rejects_removal_of_a_check(include_cases):
+    before = build(make_suite(), good_agent).to_dict()
+    smaller = keel.Suite("support")
+    smaller.check(lambda case, result: keel.contains(result.text, case.expected), name="on_topic")
+    after = build(smaller, good_agent).to_dict()
+    if not include_cases:
+        before.pop("cases")
+        after.pop("cases")
+
+    diff = keel.compare(before, after)
+
+    assert not diff.ok
+    assert any("specific" in r and "removed" in r for r in diff.regressions)
+
+
+@pytest.mark.parametrize("include_aggregates", [True, False])
+def test_compare_rejects_missing_outcome_even_when_check_still_exists(include_aggregates):
+    suite = make_suite()
+    before = build(suite, good_agent)
+    after = build(suite, good_agent)
+    after.cases[0].outcomes.pop()
+    assert before.by_check() == after.by_check()
+    before, after = before.to_dict(), after.to_dict()
+    if not include_aggregates:
+        before.pop("by_check")
+        after.pop("by_check")
+
+    diff = keel.compare(before, after)
+
+    assert not diff.ok
+    assert any("case[0]" in r and "specific" in r and "removed" in r for r in diff.regressions)
+
+
+def test_compare_rejects_case_score_drop_from_reweighting():
+    cases = [keel.Case("a", name="a"), keel.Case("b", name="b")]
+
+    def evaluate(weight):
+        suite = keel.Suite("weights")
+        suite.check(lambda case, result: case.input == "a", name="first", weight=weight)
+        suite.check(lambda case, result: case.input == "b", name="second")
+        return suite.evaluate(cases, lambda q: q)
+
+    before, after = evaluate(1), evaluate(3)
+    assert before.score == after.score == 0.5
+    assert before.by_check() == after.by_check()
+
+    diff = keel.compare(before, after)
+
+    assert not diff.ok
+    assert any("case `b`" in r for r in diff.regressions)
+
+
+def test_compare_matches_named_cases_after_reordering():
+    suite = make_suite()
+    cases = [
+        keel.Case("reset my password", name="reset", expected="reset"),
+        keel.Case("cancel my plan", name="cancel", expected="cancel"),
+    ]
+    agent = lambda q: "reset"
+    before = suite.evaluate(cases, agent)
+    after = suite.evaluate(reversed(cases), agent)
+
+    assert keel.compare(before, after).ok
+
+
+def test_compare_allows_new_passing_cases_and_checks():
+    suite = make_suite()
+    before = build(suite, good_agent)
+    suite.check(lambda case, result: bool(result.text), name="nonempty")
+    cases = [
+        keel.Case("reset my password", expected="reset"),
+        keel.Case("cancel my plan", expected="cancel"),
+        keel.Case("reset my password", expected="reset"),
+    ]
+
+    assert keel.compare(before, suite.evaluate(cases, good_agent)).ok
