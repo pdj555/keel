@@ -1,0 +1,2 @@
+gradio>=5,<7
+keel-evals @ git+https://github.com/pdj555/keel.git
