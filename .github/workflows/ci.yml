@@ -29,16 +29,48 @@ jobs:
           python examples/hidden_regression.py
           test $? -eq 1
 
-  # The gate on this repo's own demo agent, through the published action.
+  # Exercise the composite Action itself, not just the Python CLI.
   action:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        scenario: [unchanged, regression, missing-baseline]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Prepare consumer directory
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          mkdir consumer
+          cp examples/suite_demo.py consumer/suite.py
+          printf 'consumer-owned report\n' > consumer/keel-report.md
+          if [ "$SCENARIO" != missing-baseline ]; then
+            cp tests/agent_baseline.json consumer/baseline.json
+          fi
+          if [ "$SCENARIO" = regression ]; then
+            sed -i 's@Go to Settings > Security and click Reset Password.@Wrong answer.@' consumer/suite.py
+          fi
       - id: keel
         uses: ./
+        continue-on-error: true
         with:
-          suite: examples/suite_demo.py
-          baseline: tests/agent_baseline.json
-      - run: test "${{ steps.keel.outputs.passed }}" = "true"
+          suite: suite.py
+          baseline: baseline.json
+          working-directory: consumer
+      - name: Assert status and caller files
+        if: always()
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          OUTCOME: ${{ steps.keel.outcome }}
+          PASSED: ${{ steps.keel.outputs.passed }}
+        run: |
+          case "$SCENARIO" in
+            unchanged) test "$OUTCOME:$PASSED" = success:true ;;
+            regression) test "$OUTCOME:$PASSED" = failure:false ;;
+            missing-baseline)
+              test "$OUTCOME:$PASSED" = failure:false
+              test ! -e consumer/baseline.json ;;
+          esac
+          cmp -s consumer/keel-report.md <(printf 'consumer-owned report\n')

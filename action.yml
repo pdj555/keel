@@ -40,8 +40,9 @@ runs:
       shell: bash
       env:
         EXTRA: ${{ inputs.extra-requirements }}
+        KEEL_ACTION_PATH: ${{ github.action_path }}
       run: |
-        python -m pip install --quiet "${{ github.action_path }}"
+        python -m pip install --quiet "$KEEL_ACTION_PATH"
         if [ -n "$EXTRA" ]; then python -m pip install --quiet $EXTRA; fi
     - name: Run keel gate
       id: gate
@@ -57,12 +58,12 @@ runs:
           echo "passed=false" >> "$GITHUB_OUTPUT"
           exit 1
         fi
-        set +e
-        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --markdown > keel-report.md
-        status=$?
-        set -e
-        cat keel-report.md
-        cat keel-report.md >> "$GITHUB_STEP_SUMMARY"
+        report=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/keel-report.XXXXXX")
+        trap 'rm -f -- "$report"' EXIT
+        status=0
+        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --markdown > "$report" || status=$?
+        cat -- "$report"
+        cat -- "$report" >> "$GITHUB_STEP_SUMMARY"
         if [ "$status" -eq 0 ]; then
           echo "passed=true" >> "$GITHUB_OUTPUT"
         else
