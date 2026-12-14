@@ -112,6 +112,23 @@ a weighted **`Report`** you can print, render to markdown or HTML, save, and dif
 A crashing agent never crashes the harness. An exception becomes a failing
 `Result` with the traceback attached, which is exactly the signal you want.
 
+## Validate extracted records
+
+Use a case's expected rows to check the values **and** their context. For
+example, a number from the wrong filing date is not interchangeable with the
+number for the filing you asked for.
+
+```python
+@suite.check
+def record_evidence(case, result):
+    return keel.keyed_rows(result.output, case.expected, key="id")
+```
+
+Here `case.expected` is a mapping such as
+`{"revenue": {"value": 95061955, "filing": "2026-11-27"}}`. Order does not
+matter; duplicate, missing or unknown IDs and mismatched selected fields do.
+This does not verify source authenticity. See [the offline example](examples/keyed_evidence.py).
+
 ## Works with your stack
 
 keel does not care what is inside the callable. Wrap a LangChain chain, a
