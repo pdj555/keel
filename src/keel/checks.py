@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from typing import Iterable
 
 
@@ -72,3 +73,35 @@ def similarity(a: str, b: str) -> float:
     if not sa or not sb:
         return 0.0
     return len(sa & sb) / len(sa | sb)
+
+def keyed_rows(
+    rows: object,
+    expected: Mapping[str, Mapping[str, object]],
+    *,
+    key: str = "id",
+) -> tuple[bool, str]:
+    """Compare selected scalar fields by unique row ID, not by row position.
+
+    Expected IDs must be non-empty strings. Expected fields should be JSON
+    scalars; exact types deliberately distinguish, for example, 1 and true.
+    Extra fields are allowed. Extra or duplicate rows are not.
+    """
+    if not isinstance(rows, list):
+        return False, "expected a list of rows"
+    seen: set[str] = set()
+    for row in rows:
+        identity = row.get(key) if isinstance(row, Mapping) else None
+        if not isinstance(identity, str) or not identity:
+            return False, "row is missing a non-empty string key"
+        if identity in seen:
+            return False, f"duplicate key: {identity}"
+        if identity not in expected:
+            return False, f"unexpected key: {identity}"
+        seen.add(identity)
+        for field, value in expected[identity].items():
+            if field not in row or type(row[field]) is not type(value) or row[field] != value:
+                return False, f"field {field} differs for {identity}"
+    missing = set(expected) - seen
+    if missing:
+        return False, "missing keys: " + ", ".join(sorted(missing))
+    return True, "all keyed rows match"
