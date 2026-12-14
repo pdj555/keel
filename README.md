@@ -213,11 +213,11 @@ keel run suite.py --baseline baseline.json --markdown
 
 Or use the GitHub Action. It refuses to run without a committed baseline (a
 missing one would make the gate pass vacuously), posts the report to the job
-summary, and exposes a `passed` output:
+summary, and exposes a `passed` output. Use a reviewed commit SHA until a release tag exists:
 
 ```yaml
 - uses: actions/checkout@v6
-- uses: pdj555/keel@v0
+- uses: pdj555/keel@a09d7e6699ddad33c12363b997a6f3473f4dbfe321b5ad66c95777de0b3a2158
   with:
     suite: tests/agent_suite.py
     baseline: tests/agent_baseline.json
