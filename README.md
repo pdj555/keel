@@ -112,6 +112,23 @@ a weighted **`Report`** you can print, render to markdown or HTML, save, and dif
 A crashing agent never crashes the harness. An exception becomes a failing
 `Result` with the traceback attached, which is exactly the signal you want.
 
+## Validate extracted records
+
+Use a case's expected rows to check the values **and** their context. For
+example, a number from the wrong filing date is not interchangeable with the
+number for the filing you asked for.
+
+```python
+@suite.check
+def record_evidence(case, result):
+    return keel.keyed_rows(result.output, case.expected, key="id")
+```
+
+Here `case.expected` is a mapping such as
+`{"revenue": {"value": 95061955, "filing": "2026-11-27"}}`. Order does not
+matter; duplicate, missing or unknown IDs and mismatched selected fields do.
+This does not verify source authenticity. See [the offline example](examples/keyed_evidence.py).
+
 ## Works with your stack
 
 keel does not care what is inside the callable. Wrap a LangChain chain, a
@@ -196,11 +213,11 @@ keel run suite.py --baseline baseline.json --markdown
 
 Or use the GitHub Action. It refuses to run without a committed baseline (a
 missing one would make the gate pass vacuously), posts the report to the job
-summary, and exposes a `passed` output:
+summary, and exposes a `passed` output. Use a reviewed commit SHA until a release tag exists:
 
 ```yaml
 - uses: actions/checkout@v6
-- uses: pdj555/keel@v0
+- uses: pdj555/keel@a09d7e6699ddad33c12363b997a6f3473f4dbfe321b5ad66c95777de0b3a2158
   with:
     suite: tests/agent_suite.py
     baseline: tests/agent_baseline.json
