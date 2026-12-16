@@ -22,7 +22,7 @@ For a sampled agent, pass `trials=10` so one bad draw cannot fail the test.
 from __future__ import annotations
 
 import os
-from typing import Iterable
+from collections.abc import Iterable
 
 from .baseline import compare
 from .core import Case

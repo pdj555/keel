@@ -20,8 +20,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
-from typing import Iterable
+from collections.abc import Iterable, Mapping
 
 
 def contains(text: str, needles: Iterable[str] | str, *, all_required: bool = False) -> bool:

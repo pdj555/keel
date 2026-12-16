@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import re
 import secrets
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from .core import Case, CheckOutcome, Result
 
@@ -75,7 +76,7 @@ def llm_judge(
     name: str = "llm_judge",
     weight: float = 1.0,
     passing: float = 0.7,
-    build_prompt: Optional[PromptBuilder] = None,
+    build_prompt: PromptBuilder | None = None,
 ) -> Callable[[Case, Result], CheckOutcome]:
     """Build a check that scores the agent's output with an LLM grader.
 

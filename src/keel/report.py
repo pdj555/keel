@@ -173,7 +173,7 @@ class Report:
         }
 
     def save(self, path: str) -> None:
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)
 
 
@@ -185,7 +185,7 @@ def _counted(row: dict[str, Any], passes: int, n: int) -> dict[str, Any]:
 def _case_row(label: str, runs: list[CaseReport]) -> dict[str, Any]:
     n = len(runs)
     outcomes = []
-    for outs in zip(*(r.outcomes for r in runs)):
+    for outs in zip(*(r.outcomes for r in runs), strict=True):
         passes = sum(o.passed for o in outs)
         row = {"name": outs[0].name, "passed": passes == n, "score": sum(o.score for o in outs) / n}
         outcomes.append(_counted(row, passes, n))

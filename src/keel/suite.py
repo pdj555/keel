@@ -19,9 +19,10 @@ import contextvars
 import inspect
 import time
 import traceback
+from collections.abc import Callable, Iterable
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from .core import Case, CheckOutcome, Recorder, Result
 from .report import CaseReport, Report
@@ -163,9 +164,10 @@ def _wants_recorder(agent: Callable) -> bool:
 
 
 def _is_async(agent: Callable) -> bool:
-    return inspect.iscoroutinefunction(agent) or inspect.iscoroutinefunction(
-        getattr(agent, "__call__", None)
-    )
+    if inspect.iscoroutinefunction(agent):
+        return True
+    call = getattr(type(agent), "__call__", None)  # noqa: B004 - want async def __call__, not callable()
+    return not inspect.isfunction(agent) and inspect.iscoroutinefunction(call)
 
 
 def _finish(raw: Any, rec: Recorder, start: float) -> Result:

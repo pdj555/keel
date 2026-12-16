@@ -37,8 +37,7 @@ def tail(strata: list[Stratum], *, lower: bool) -> tuple[float, float]:
     lo, dist = 0, [1.0]
     for _, n, k, total in strata:
         first = max(0, k - (total - n))
-        pmf = [comb(k, x) * comb(total - k, n - x) / comb(total, n)
-               for x in range(first, min(n, k) + 1)]
+        pmf = [comb(k, x) * comb(total - k, n - x) / comb(total, n) for x in range(first, min(n, k) + 1)]
         lo += first
         if len(pmf) > 1:  # a table with fixed outcome only shifts the sum
             out = [0.0] * (len(dist) + len(pmf) - 1)

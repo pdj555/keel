@@ -41,6 +41,7 @@ class Diff:
 
     def summary(self) -> str:
         """One verdict line, then one line per regression."""
+
         def count(n: int, word: str) -> str:
             return f"{n} {word}" + ("" if n == 1 else "s")
 
@@ -54,7 +55,8 @@ class Diff:
 
     def to_markdown(self) -> str:
         gate = (
-            f"exact tests at family-wise alpha {self.alpha:g}" if self.alpha is not None
+            f"exact tests at family-wise alpha {self.alpha:g}"
+            if self.alpha is not None
             else f"score threshold {self.threshold:g}"
         )
         lines = [
@@ -69,8 +71,8 @@ class Diff:
 
 
 def compare(
-    baseline: "Report | dict | str",
-    current: "Report | dict",
+    baseline: Report | dict | str,
+    current: Report | dict,
     threshold: float = 0.05,
     *,
     alpha: float = 0.05,
@@ -97,7 +99,7 @@ def compare(
     )
 
 
-def _load(baseline: "Report | dict | str") -> Row:
+def _load(baseline: Report | dict | str) -> Row:
     if isinstance(baseline, Report):
         return baseline.to_dict()
     if isinstance(baseline, str):
@@ -200,7 +202,9 @@ def _by_run(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -
     return worse, better
 
 
-def _by_count(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -> tuple[list[str], list[str]]:
+def _by_count(
+    pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float
+) -> tuple[list[str], list[str]]:
     """Trials: a case regresses only on a significant drop in its pass count.
 
     One exact test per case, plus one across all cases for a drop spread thin.
@@ -208,7 +212,7 @@ def _by_count(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float)
     """
     strata = [stats.stratum(_counts(b), _counts(c)) for _, b, c in pairs]
     tests: list[tuple[list[stats.Stratum], str | None, Row | None, Row | None]] = [
-        ([s], label, b, c) for s, (label, b, c) in zip(strata, pairs)
+        ([s], label, b, c) for s, (label, b, c) in zip(strata, pairs, strict=True)
     ]
     if len(pairs) > 1:
         tests.append((strata, None, None, None))
@@ -217,7 +221,7 @@ def _by_count(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float)
         results = [stats.tail(group, lower=worse) for group, *_ in tests]
         level = stats.tarone([p_min for _, p_min in results], alpha)
         found = []
-        for (group, label, b, c), (p, _) in zip(tests, results):
+        for (group, label, b, c), (p, _) in zip(tests, results, strict=True):
             if p > level:
                 continue
             if b is None or c is None:
@@ -227,9 +231,8 @@ def _by_count(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float)
                 found.append(f"all cases: {kb}/{nb} -> {ka}/{na}, p={p:.2g}")
             else:
                 notes = _checks(b, c, worse)
-                found.append(
-                    f"{label}: {_rate(b)} -> {_rate(c)}, p={p:.2g}" + (f" ({', '.join(notes)})" if notes else "")
-                )
+                line = f"{label}: {_rate(b)} -> {_rate(c)}, p={p:.2g}"
+                found.append(line + (f" ({', '.join(notes)})" if notes else ""))
         return found
 
     return significant(True), significant(False)

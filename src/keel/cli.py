@@ -21,7 +21,6 @@ import argparse
 import importlib.util
 import os
 import sys
-from typing import Optional
 
 from . import __version__, demo
 from .baseline import compare
@@ -85,10 +84,8 @@ def _positive(text: str) -> int:
     return value
 
 
-def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="keel", description="Regression gate for LLM agents."
-    )
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="keel", description="Regression gate for LLM agents.")
     parser.add_argument("--version", action="version", version=f"keel {__version__}")
     sub = parser.add_subparsers(dest="cmd")
 
@@ -101,17 +98,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         help="write the current run as the new baseline",
     )
     run.add_argument("--threshold", type=float, default=0.05, help="regression threshold")
-    run.add_argument(
-        "--trials", type=_positive, default=1, help="runs per case; compare pass counts exactly"
-    )
-    run.add_argument(
-        "--alpha", type=float, default=0.05, help="false-alarm rate allowed with --trials"
-    )
+    run.add_argument("--trials", type=_positive, default=1, help="runs per case; compare pass counts exactly")
+    run.add_argument("--alpha", type=float, default=0.05, help="false-alarm rate allowed with --trials")
     run.add_argument("--markdown", action="store_true", help="print full markdown report")
 
-    demo_parser = sub.add_parser(
-        "demo", help="see the gate catch a regression an unchanged average hides"
-    )
+    demo_parser = sub.add_parser("demo", help="see the gate catch a regression an unchanged average hides")
     demo.add_arguments(demo_parser)
 
     args = parser.parse_args(argv)

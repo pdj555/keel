@@ -9,7 +9,6 @@ you would use wrapping a real LangChain / LangGraph / OpenAI agent.
 
 import keel
 
-
 # ---- a stand-in "support agent" -----------------------------------------
 # v1 is good. v2 is the kind of "small change" that quietly breaks things:
 # it drops the knowledge-base lookup, so answers get vaguer and a tool errors out.

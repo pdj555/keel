@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from typing import Any, Optional
+from typing import Any
 
 from .baseline import compare
 from .checks import contains
@@ -61,8 +61,8 @@ def run(args: argparse.Namespace) -> int:
     return 0 if facts["gate_ok"] else 1
 
 
-def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="keel demo", description=__doc__.splitlines()[0])
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="keel demo", description="See the gate catch a hidden regression.")
     add_arguments(parser)
     return run(parser.parse_args(argv))
 

@@ -3,6 +3,7 @@
 The simulations are seeded, so they are exact regression tests of the gate's
 false-alarm and detection rates, not flaky estimates.
 """
+
 import itertools
 import random
 from math import comb
@@ -45,8 +46,8 @@ def test_trials_hold_false_alarms_under_alpha():
 
 
 def test_trials_catch_one_broken_case_the_average_barely_shows():
-    before = RATES[:3] + [0.95] + RATES[4:]
-    after = RATES[:3] + [0.30] + RATES[4:]
+    before = [*RATES[:3], 0.95, *RATES[4:]]
+    after = [*RATES[:3], 0.30, *RATES[4:]]
     assert alarm_rate(before, after, trials=20) >= 0.95
 
 
@@ -78,9 +79,7 @@ def test_trials_report_counts_runs_and_pass_hat_k():
     assert report.n == 2 and report.trials == 3 and len(report.cases) == 6
     assert report.pass_rate == 5 / 6
     assert report.pass_hat_k == 0.5
-    assert report.summary() == (
-        "s: 83% of runs pass (2 cases x 3 trials, pass^3 50%, score 0.83)"
-    )
+    assert report.summary() == ("s: 83% of runs pass (2 cases x 3 trials, pass^3 50%, score 0.83)")
     row = report.to_dict()["cases"][0]
     assert (row["label"], row["passed"], row["trials"], row["passes"]) == ("case[0]", False, 3, 2)
     assert row["outcomes"][0]["passes"] == 2
@@ -138,8 +137,10 @@ def test_stratified_tail_matches_brute_force():
             nb, na = rng.randint(1, 5), rng.randint(1, 5)
             strata.append(stats.stratum((rng.randint(0, nb), nb), (rng.randint(0, na), na)))
         supports = [
-            [(x, comb(k, x) * comb(t - k, n - x) / comb(t, n))
-             for x in range(max(0, k - (t - n)), min(n, k) + 1)]
+            [
+                (x, comb(k, x) * comb(t - k, n - x) / comb(t, n))
+                for x in range(max(0, k - (t - n)), min(n, k) + 1)
+            ]
             for _, n, k, t in strata
         ]
         observed = sum(s[0] for s in strata)

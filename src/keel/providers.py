@@ -21,7 +21,8 @@ API references checked 2026-12-06:
 from __future__ import annotations
 
 import os
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 Model = Callable[[str], str]
 
@@ -37,9 +38,7 @@ def _require(module: str, extra: str) -> Any:
     try:
         return __import__(module)
     except ImportError as exc:  # pragma: no cover - exercised only without the SDK
-        raise ImportError(
-            f"keel.providers needs the '{module}' package: pip install {module}"
-        ) from exc
+        raise ImportError(f"keel.providers needs the '{module}' package: pip install {module}") from exc
 
 
 def anthropic(
@@ -150,7 +149,7 @@ def panel(*models: Model) -> Model:
         for member in models:
             try:
                 scores.append(parse_score(member(prompt)))
-            except Exception as exc:  # noqa: BLE001 - a judge failing is data
+            except Exception as exc:
                 errors.append(str(exc))
         if not scores:
             raise ProviderError("every panel member failed: " + "; ".join(errors))

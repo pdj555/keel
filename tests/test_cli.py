@@ -2,7 +2,6 @@ import os
 
 from keel.cli import main
 
-
 SUITE_FILE = os.path.join(os.path.dirname(__file__), "..", "examples", "suite_demo.py")
 
 

@@ -205,7 +205,10 @@ def test_compare_matches_named_cases_after_reordering():
         keel.Case("reset my password", name="reset", expected="reset"),
         keel.Case("cancel my plan", name="cancel", expected="cancel"),
     ]
-    agent = lambda q: "reset"
+
+    def agent(q):
+        return "reset"
+
     before = suite.evaluate(cases, agent)
     after = suite.evaluate(reversed(cases), agent)
 

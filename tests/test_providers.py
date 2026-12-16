@@ -109,9 +109,9 @@ def test_real_sdk_clients_bind_base_urls(monkeypatch):
     assert str(providers._openai_client("x", providers.XAI_BASE_URL).base_url).startswith(
         "https://api.x.ai/v1"
     )
-    assert str(
-        providers._openai_client("o", providers.OPENROUTER_BASE_URL).base_url
-    ).startswith("https://openrouter.ai/api/v1")
+    assert str(providers._openai_client("o", providers.OPENROUTER_BASE_URL).base_url).startswith(
+        "https://openrouter.ai/api/v1"
+    )
 
 
 def test_panel_takes_median_and_survives_one_failure():
@@ -140,6 +140,11 @@ def test_import_keel_needs_no_sdk():
         "import sys; sys.modules['anthropic']=None; sys.modules['openai']=None; "
         "import keel; print(keel.providers.__name__)"
     )
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                         env={"PYTHONPATH": "src"}, cwd=".")
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env={"PYTHONPATH": "src"},
+        cwd=".",
+    )
     assert out.returncode == 0, out.stderr

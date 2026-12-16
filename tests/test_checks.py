@@ -11,7 +11,6 @@ import re
 import keel
 from keel.checks import contains, is_json, not_contains, regex
 
-
 # ---- contains ------------------------------------------------------------
 
 
