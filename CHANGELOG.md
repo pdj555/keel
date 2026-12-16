@@ -5,6 +5,46 @@ All notable changes to keel are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+First release on PyPI: `pip install keel-evals`.
+
+### Added
+- `trials`: run each case several times and compare pass counts with exact
+  tests (Fisher per case, a stratified test across cases, Tarone's correction).
+  On 20 cases passing 80 to 100% of the time, false alarms on an unchanged
+  agent fall from 78% to 1.9%. `Report.pass_hat_k` reports pass^k.
+- Async agents: `async def` agents are awaited. They used to be scored as an
+  unawaited coroutine.
+- `concurrency` and `timeout` on `Suite.evaluate`, `assert_no_regression` and
+  `keel run`; `concurrency` on the Action. A timed-out run fails its case and
+  can't stall the rest or keep the process alive. `Suite.aevaluate` for code
+  already in an event loop.
+- `keel demo` and `keel --version`. `uvx --from keel-evals keel demo` needs no
+  clone, key or network.
+- `keel.keyed_rows`: check extracted records by ID, values and context.
+- `py.typed`.
+- SECURITY.md. CI runs zizmor, pip-audit, ruff's security rules and pyright.
+- Release workflow: Trusted Publishing with PEP 740 attestations, no token.
+
+### Changed
+- Diffs say what broke in one line per case: `reset: correct broke`.
+- The LLM judge fences the answer under review as data and accepts only
+  `<score>X</score>` or a bare number in 0..1. Other replies score 0.
+- A check that returns NaN fails. An explicit `CheckOutcome(score=0.0)` on a
+  pass stays 0.0; it used to read as 1.0.
+- A crashed run never passes, even if every check passes on its empty output.
+- `compare` rejects an `alpha` outside (0, 1) and a baseline whose trial count
+  differs from the run's, which would silently weaken the test.
+- A score drop of exactly `threshold` is not a regression.
+- Every GitHub Action is pinned to a commit SHA. Version and SPDX license
+  metadata are defined once.
+
+### Removed
+- `checks.within`, `checks.similarity` and `Report.to_html`. Write the check
+  inline; `report.to_markdown()` remains.
+- The judge no longer rescales 0..10 or 0..100 replies.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
@@ -20,7 +60,7 @@ All notable changes to keel are documented here. Format loosely follows
 
 ### Changed
 - Distribution renamed to `keel-evals`; `keel` on PyPI belongs to an unrelated
-  project. The import name stays `keel`. Install from this repository.
+  project. The import name stays `keel`.
 
 ### Fixed
 - Baseline comparisons detect individual case and check regressions even when

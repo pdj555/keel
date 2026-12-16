@@ -4,6 +4,7 @@ tuple, and an invalid return type), the agent-returns-its-own-Result fill-ins,
 an agent whose signature cannot be inspected, and the `python -m keel` entry
 point. All offline, stdlib agents only.
 """
+
 import os
 import subprocess
 import sys
@@ -11,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-import keel
 from keel import Case, CheckOutcome, Result, Suite
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +30,9 @@ def _suite_with(check, **kwargs):
 def test_check_returning_check_outcome_is_used_and_reweighted():
     suite = _suite_with(
         lambda case, result: CheckOutcome("inner", True, 0.25, weight=99.0, detail="graded"),
-        name="outer", weight=3.0)
+        name="outer",
+        weight=3.0,
+    )
     report = suite.evaluate([Case("q")], lambda q: "answer")
     outcome = report.cases[0].outcomes[0]
     assert outcome.passed is True
@@ -102,7 +104,6 @@ def test_uninspectable_agent_is_called_with_input_only():
 def test_python_m_keel_entry_point_prints_help_and_exits_2():
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
-    proc = subprocess.run(
-        [sys.executable, "-m", "keel"], capture_output=True, text=True, env=env, timeout=60)
+    proc = subprocess.run([sys.executable, "-m", "keel"], capture_output=True, text=True, env=env, timeout=60)
     assert proc.returncode == 2
     assert "keel" in proc.stdout.lower()

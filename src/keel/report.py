@@ -15,13 +15,18 @@ from .core import Case, CheckOutcome, Result
 
 @dataclass
 class CaseReport:
+    """One run of one case. With `trials`, a case has several runs."""
+
     case: Case
     result: Result
     outcomes: list[CheckOutcome]
+    index: int | None = None  # the case's position in the run; groups its trials
+    trial: int = 0
 
     @property
     def passed(self) -> bool:
-        return all(o.passed for o in self.outcomes)
+        """A run passes when the agent did not crash and every check passed."""
+        return not self.result.crashed and all(o.passed for o in self.outcomes)
 
     @property
     def score(self) -> float:
@@ -34,22 +39,43 @@ class Report:
     suite: str
     cases: list[CaseReport] = field(default_factory=list)
 
+    def runs(self) -> list[tuple[str, list[CaseReport]]]:
+        """(label, runs) per case, in case order. One run per case without trials."""
+        groups: dict[int, list[CaseReport]] = {}
+        for pos, c in enumerate(self.cases):
+            groups.setdefault(pos if c.index is None else c.index, []).append(c)
+        return [(runs[0].case.label(i), runs) for i, runs in groups.items()]
+
+    @property
+    def trials(self) -> int:
+        return max((len(runs) for _, runs in self.runs()), default=1)
+
     # ---- headline numbers -------------------------------------------------
     @property
     def n(self) -> int:
-        return len(self.cases)
+        """Number of cases (not runs)."""
+        return len(self.runs())
+
+    @property
+    def pass_hat_k(self) -> float:
+        """Share of cases that passed every trial: pass^k, a reliability floor."""
+        groups = self.runs()
+        if not groups:
+            return 0.0
+        return sum(all(r.passed for r in runs) for _, runs in groups) / len(groups)
 
     @property
     def pass_rate(self) -> float:
+        """Share of runs that passed."""
         if not self.cases:
             return 0.0
-        return sum(1 for c in self.cases if c.passed) / self.n
+        return sum(1 for c in self.cases if c.passed) / len(self.cases)
 
     @property
     def score(self) -> float:
         if not self.cases:
             return 0.0
-        return sum(c.score for c in self.cases) / self.n
+        return sum(c.score for c in self.cases) / len(self.cases)
 
     @property
     def crashes(self) -> int:
@@ -73,29 +99,55 @@ class Report:
         return out
 
     def failures(self) -> list[tuple[str, str, str]]:
-        """(case label, check name, detail) for every failed check."""
+        """(case label, check name, detail) for every failed check.
+
+        With trials, one row per case and check says how many trials failed.
+        """
         rows = []
-        for i, c in enumerate(self.cases):
-            for o in c.outcomes:
-                if not o.passed:
-                    detail = o.detail or ("crashed: " + (c.result.error or "").splitlines()[-1] if c.result.crashed else "")
-                    rows.append((c.case.label(i), o.name, detail))
+        for label, runs in self.runs():
+            crash = next((r.result.error for r in runs if r.result.crashed), None)
+            crash = "crashed: " + crash.splitlines()[-1] if crash else ""
+            failed: dict[str, list[CheckOutcome]] = {}
+            for r in runs:
+                for o in r.outcomes:
+                    if not o.passed:
+                        failed.setdefault(o.name, []).append(o)
+            if crash and not failed:
+                failed["crash"] = []
+            for name, outs in failed.items():
+                detail = next((o.detail for o in outs if o.detail), crash)
+                if len(runs) > 1:
+                    count = len(outs) if outs else sum(r.result.crashed for r in runs)
+                    detail = f"failed {count}/{len(runs)} trials" + (f"; {detail}" if detail else "")
+                rows.append((label, name, detail))
         return rows
 
     # ---- rendering --------------------------------------------------------
     def summary(self) -> str:
-        line = (
-            f"{self.suite}: {self.pass_rate:.0%} cases pass "
-            f"({self.n} cases, score {self.score:.2f}, {self.crashes} crashes)"
-        )
-        return line
+        k = self.trials
+        if k > 1:
+            crashes = f", {self.crashes} crashed" if self.crashes else ""
+            return (
+                f"{self.suite}: {self.pass_rate:.0%} of runs pass ({self.n} cases x {k} trials, "
+                f"pass^{k} {self.pass_hat_k:.0%}, score {self.score:.2f}{crashes})"
+            )
+        crashes = f", {self.crashes} crashed" if self.crashes else ""
+        passed = sum(c.passed for c in self.cases)
+        return f"{self.suite}: {passed} of {self.n} cases pass (score {self.score:.2f}{crashes})"
 
     def to_markdown(self) -> str:
         lines = [f"# keel report: {self.suite}", ""]
-        lines.append(
-            f"**{self.pass_rate:.0%} of cases pass** | mean score "
-            f"`{self.score:.2f}` | {self.n} cases | {self.crashes} crashes"
-        )
+        k = self.trials
+        if k > 1:
+            lines.append(
+                f"**{self.pass_rate:.0%} of runs pass** | pass^{k} `{self.pass_hat_k:.0%}` | "
+                f"mean score `{self.score:.2f}` | {self.n} cases x {k} trials | {self.crashes} crashes"
+            )
+        else:
+            lines.append(
+                f"**{self.pass_rate:.0%} of cases pass** | mean score "
+                f"`{self.score:.2f}` | {self.n} cases | {self.crashes} crashes"
+            )
         lines += ["", "## By check", "", "| check | pass rate | mean score |", "|---|---|---|"]
         for name, stats in self.by_check().items():
             lines.append(f"| {name} | {stats['pass_rate']:.0%} | {stats['score']:.2f} |")
@@ -108,18 +160,6 @@ class Report:
             lines += ["", "All checks passed."]
         return "\n".join(lines)
 
-    def to_html(self) -> str:
-        rows = "".join(
-            f"<tr><td>{n}</td><td>{s['pass_rate']:.0%}</td><td>{s['score']:.2f}</td></tr>"
-            for n, s in self.by_check().items()
-        )
-        return (
-            "<table border='1' cellpadding='6' style='border-collapse:collapse'>"
-            f"<caption>{self.suite}: {self.pass_rate:.0%} pass, score {self.score:.2f}</caption>"
-            "<tr><th>check</th><th>pass rate</th><th>mean score</th></tr>"
-            f"{rows}</table>"
-        )
-
     # ---- serialization (for baselines) -----------------------------------
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -129,20 +169,29 @@ class Report:
             "n": self.n,
             "crashes": self.crashes,
             "by_check": self.by_check(),
-            "cases": [
-                {
-                    "label": c.case.label(i),
-                    "passed": c.passed,
-                    "score": c.score,
-                    "outcomes": [
-                        {"name": o.name, "passed": o.passed, "score": o.score}
-                        for o in c.outcomes
-                    ],
-                }
-                for i, c in enumerate(self.cases)
-            ],
+            "cases": [_case_row(label, runs) for label, runs in self.runs()],
         }
 
     def save(self, path: str) -> None:
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)
+
+
+def _counted(row: dict[str, Any], passes: int, n: int) -> dict[str, Any]:
+    # Single runs keep the original baseline format; trials add pass counts.
+    return {**row, "trials": n, "passes": passes} if n > 1 else row
+
+
+def _case_row(label: str, runs: list[CaseReport]) -> dict[str, Any]:
+    n = len(runs)
+    outcomes = []
+    for outs in zip(*(r.outcomes for r in runs), strict=True):
+        passes = sum(o.passed for o in outs)
+        row = {"name": outs[0].name, "passed": passes == n, "score": sum(o.score for o in outs) / n}
+        outcomes.append(_counted(row, passes, n))
+    passes = sum(r.passed for r in runs)
+    row = {"label": label, "passed": passes == n, "score": sum(r.score for r in runs) / n}
+    crashes = sum(r.result.crashed for r in runs)
+    if crashes:  # absent when zero, so clean baselines keep their shape
+        row["crashes"] = crashes
+    return {**_counted(row, passes, n), "outcomes": outcomes}

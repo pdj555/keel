@@ -1,9 +1,12 @@
 """Baselines and regression detection.
 
-This is the headline feature. Run your suite, save it as a baseline, and on every
-later run compare against it. keel tells you exactly what got worse: which checks
-dropped, which cases newly fail, and whether the overall score regressed past a
-threshold you set. Wire `Diff.ok` into CI and a bad change cannot ship quietly.
+Save a run as a baseline; compare every later run against it. A regression is
+reported per case, so a fix elsewhere can't hide a break.
+
+With one run per case, a case regresses when it stops passing or its score
+drops by more than `threshold`. With `trials`, a case regresses only when its
+pass count drops significantly (exact tests, see `keel.stats`): an unchanged
+sampled agent fails the gate with probability at most `alpha`.
 """
 
 from __future__ import annotations
@@ -12,7 +15,12 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import stats
 from .report import Report
+
+Row = dict[str, Any]
+
+_EPS = 1e-9  # 0.95 - 1.0 is -0.05000000000000004; a drop of exactly the threshold isn't one
 
 
 @dataclass
@@ -22,10 +30,11 @@ class Diff:
     score_after: float
     regressions: list[str] = field(default_factory=list)
     improvements: list[str] = field(default_factory=list)
+    alpha: float | None = None  # set when trials were compared on pass counts
 
     @property
     def ok(self) -> bool:
-        """True if nothing regressed past the threshold. Use this as a CI gate."""
+        """True if nothing regressed. Use this as a CI gate."""
         return not self.regressions
 
     @property
@@ -33,139 +42,212 @@ class Diff:
         return self.score_after - self.score_before
 
     def summary(self) -> str:
-        verdict = "OK" if self.ok else "REGRESSION"
-        return (
-            f"[{verdict}] score {self.score_before:.2f} -> {self.score_after:.2f} "
-            f"({self.score_delta:+.2f}); {len(self.regressions)} regressions, "
-            f"{len(self.improvements)} improvements"
-        )
+        """One verdict line, then one line per regression."""
+
+        def count(n: int, word: str) -> str:
+            return f"{n} {word}" + ("" if n == 1 else "s")
+
+        if self.ok:
+            head = "OK: no regressions"
+            if self.improvements:
+                head += f", {count(len(self.improvements), 'improvement')}"
+            return head
+        head = f"FAIL: {count(len(self.regressions), 'regression')}"
+        return "\n".join([head] + [f"  {r}" for r in self.regressions])
 
     def to_markdown(self) -> str:
-        lines = [f"## keel diff ({'OK' if self.ok else 'REGRESSION'})", ""]
-        lines.append(
-            f"Overall score `{self.score_before:.2f}` -> `{self.score_after:.2f}` "
-            f"(`{self.score_delta:+.2f}`), threshold `{self.threshold:.2f}`."
+        gate = (
+            f"exact tests at family-wise alpha {self.alpha:g}"
+            if self.alpha is not None
+            else f"score threshold {self.threshold:g}"
         )
-        if self.regressions:
-            lines += ["", "**Regressions**"]
-            lines += [f"- {r}" for r in self.regressions]
-        if self.improvements:
-            lines += ["", "**Improvements**"]
-            lines += [f"- {i}" for i in self.improvements]
-        if self.ok and not self.improvements:
-            lines += ["", "No material change."]
+        lines = [
+            f"## keel: {'OK' if self.ok else 'FAIL'}",
+            "",
+            f"Score {self.score_before:.2f} -> {self.score_after:.2f}; {gate}.",
+        ]
+        for title, items in (("Regressions", self.regressions), ("Improvements", self.improvements)):
+            if items:
+                lines += ["", f"**{title}**", ""] + [f"- {i}" for i in items]
         return "\n".join(lines)
 
 
-def _load(baseline: "Report | dict | str") -> dict[str, Any]:
-    if isinstance(baseline, Report):
-        return baseline.to_dict()
-    if isinstance(baseline, str):
-        with open(baseline) as f:
-            return json.load(f)
-    return baseline
+def compare(
+    baseline: Report | dict | str,
+    current: Report | dict,
+    threshold: float = 0.05,
+    *,
+    alpha: float = 0.05,
+) -> Diff:
+    """Compare a run against a baseline (a Report, its dict, or a saved path).
 
-
-def _index_rows(rows: list[dict[str, Any]], field: str) -> dict[tuple[str, int], dict[str, Any]]:
-    """Match names in occurrence order without discarding duplicate rows."""
-    indexed: dict[tuple[str, int], dict[str, Any]] = {}
-    counts: dict[str, int] = {}
-    for row in rows:
-        name = row[field]
-        occurrence = counts.get(name, 0)
-        indexed[(name, occurrence)] = row
-        counts[name] = occurrence + 1
-    return indexed
-
-
-def compare(baseline: "Report | dict | str", current: "Report | dict", threshold: float = 0.05) -> Diff:
-    """Compare a new report against a baseline.
-
-    A regression is a score drop greater than `threshold`, a pass becoming a
-    failure, a falling check pass rate, new crashes, or a removed baseline case
-    or check. Compare individual cases and their check outcomes as well as
-    aggregates so one recovery cannot hide another regression. Improvements
-    are the same score and pass signals in the good direction.
+    Removed cases and checks always regress: a gate that passes because the
+    failing test was deleted is not a gate.
     """
+    if not 0 < alpha < 1:
+        raise ValueError(f"alpha must be between 0 and 1, got {alpha!r}")
     base = _load(baseline)
     curr = current.to_dict() if isinstance(current, Report) else current
-
-    regressions: list[str] = []
-    improvements: list[str] = []
-
-    base_checks = base.get("by_check", {})
-    curr_checks = curr.get("by_check", {})
-    for name in base_checks:
-        if name not in curr_checks:
-            regressions.append(f"check `{name}` removed")
-    for name, c in curr_checks.items():
-        b = base_checks.get(name)
-        if b is None:
-            continue
-        ds = c["score"] - b["score"]
-        dp = c["pass_rate"] - b["pass_rate"]
-        if ds < -threshold or dp < -1e-9:
-            regressions.append(
-                f"`{name}` pass {b['pass_rate']:.0%}->{c['pass_rate']:.0%}, "
-                f"score {b['score']:.2f}->{c['score']:.2f}"
-            )
-        elif ds > threshold or dp > 1e-9:
-            improvements.append(
-                f"`{name}` pass {b['pass_rate']:.0%}->{c['pass_rate']:.0%}, "
-                f"score {b['score']:.2f}->{c['score']:.2f}"
-            )
-
-    curr_cases = _index_rows(curr.get("cases", []), "label")
-    for key, b in _index_rows(base.get("cases", []), "label").items():
-        label = f"case `{key[0]}`"
-        c = curr_cases.get(key)
-        if c is None:
-            regressions.append(f"{label} removed")
-            continue
-
-        ds = c["score"] - b["score"]
-        detail = (
-            f"{label} pass {b['passed']}->{c['passed']}, "
-            f"score {b['score']:.2f}->{c['score']:.2f}"
+    k_base, k_curr = _trials(base), _trials(curr)
+    if k_base != k_curr:
+        # 4/5 against 0/1 is not significant, so a mismatch would hide breaks.
+        raise ValueError(
+            f"baseline ran {k_base} trial(s) per case, this run {k_curr}; "
+            "run with the same trials or update the baseline"
         )
-        if (b["passed"] and not c["passed"]) or ds < -threshold:
-            regressions.append(detail)
-        elif (c["passed"] and not b["passed"]) or ds > threshold:
-            improvements.append(detail)
-
-        curr_outcomes = _index_rows(c.get("outcomes", []), "name")
-        for outcome_key, before in _index_rows(b.get("outcomes", []), "name").items():
-            name = outcome_key[0]
-            after = curr_outcomes.get(outcome_key)
-            if after is None:
-                # A globally removed check was already reported above.
-                if name not in base_checks or name in curr_checks:
-                    regressions.append(f"{label}: check `{name}` removed")
-                continue
-            ds = after["score"] - before["score"]
-            detail = (
-                f"{label}, check `{name}` pass {before['passed']}->{after['passed']}, "
-                f"score {before['score']:.2f}->{after['score']:.2f}"
-            )
-            if (before["passed"] and not after["passed"]) or ds < -threshold:
-                regressions.append(detail)
-            elif (after["passed"] and not before["passed"]) or ds > threshold:
-                improvements.append(detail)
-
-    # overall score and crash regressions
-    if curr.get("score", 0) - base.get("score", 0) < -threshold:
-        regressions.append(
-            f"overall score {base.get('score', 0):.2f}->{curr.get('score', 0):.2f}"
-        )
-    if curr.get("crashes", 0) > base.get("crashes", 0):
-        regressions.append(
-            f"crashes {base.get('crashes', 0)}->{curr.get('crashes', 0)}"
-        )
-
+    removed, pairs = _match(base, curr)
+    sampled = any(row.get("trials", 1) > 1 for row in base.get("cases", []) + curr.get("cases", []))
+    worse, better = (_by_count if sampled else _by_run)(pairs, threshold, alpha)
+    if not sampled and curr.get("score", 0.0) - base.get("score", 0.0) < -threshold - _EPS:
+        worse.append(f"overall score: {base.get('score', 0.0):.2f} -> {curr.get('score', 0.0):.2f}")
     return Diff(
         threshold=threshold,
         score_before=base.get("score", 0.0),
         score_after=curr.get("score", 0.0),
-        regressions=regressions,
-        improvements=improvements,
+        regressions=removed + worse,
+        improvements=better,
+        alpha=alpha if sampled else None,
     )
+
+
+def _trials(row: Row) -> int:
+    return max((case.get("trials", 1) for case in row.get("cases", [])), default=1)
+
+
+def _load(baseline: Report | dict | str) -> Row:
+    if isinstance(baseline, Report):
+        return baseline.to_dict()
+    if isinstance(baseline, str):
+        with open(baseline, encoding="utf-8") as f:
+            return json.load(f)
+    return baseline
+
+
+def _index(rows: list[Row], key: str) -> dict[tuple[str, int], Row]:
+    """Key rows by name and occurrence, so duplicate names still pair up in order."""
+    out: dict[tuple[str, int], Row] = {}
+    seen: dict[str, int] = {}
+    for row in rows:
+        name = row[key]
+        out[(name, seen.get(name, 0))] = row
+        seen[name] = seen.get(name, 0) + 1
+    return out
+
+
+def _match(base: Row, curr: Row) -> tuple[list[str], list[tuple[str, Row, Row]]]:
+    """Removed checks and cases, and the (label, before, after) pairs that remain."""
+    base_checks, curr_checks = base.get("by_check", {}), curr.get("by_check", {})
+    gone = {name for name in base_checks if name not in curr_checks}
+    removed = [f"check {name}: removed" for name in base_checks if name in gone]
+    pairs = []
+    after = _index(curr.get("cases", []), "label")
+    for key, b in _index(base.get("cases", []), "label").items():
+        c = after.get(key)
+        if c is None:
+            removed.append(f"{key[0]}: removed")
+            continue
+        outcomes = _index(c.get("outcomes", []), "name")
+        removed += [
+            f"{key[0]}: check {name} removed"
+            for name, n in _index(b.get("outcomes", []), "name")
+            if (name, n) not in outcomes and name not in gone
+        ]
+        pairs.append((key[0], b, c))
+    return removed, pairs
+
+
+def _counts(row: Row) -> tuple[int, int]:
+    """(passes, trials); a single-run row counts 0 or 1."""
+    n = row.get("trials", 1)
+    return row.get("passes", n if row["passed"] else 0), n
+
+
+def _rate(row: Row) -> str:
+    k, n = _counts(row)
+    return f"{k}/{n}"
+
+
+def _checks(b: Row, c: Row, worse: bool) -> list[str]:
+    """Checks whose pass count moved in one direction within a case."""
+    after = _index(c.get("outcomes", []), "name")
+    moved = []
+    for key, o in _index(b.get("outcomes", []), "name").items():
+        o2 = after.get(key)
+        if o2 is None:
+            continue
+        (kb, nb), (ka, na) = _counts(o), _counts(o2)
+        if (ka * nb < kb * na) if worse else (ka * nb > kb * na):
+            moved.append(f"{key[0]} {ka}/{na}")
+    if worse and c.get("crashes"):
+        moved.append("crashed")
+    return moved
+
+
+def _by_run(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -> tuple[list[str], list[str]]:
+    """One run per case: a check that stops passing regresses, and so does a
+    score drop past `threshold`, even inside a case that was already failing."""
+    worse, better = [], []
+    for label, b, c in pairs:
+        broke, fixed, down, up = [], [], [], []
+        after = _index(c.get("outcomes", []), "name")
+        for key, o in _index(b.get("outcomes", []), "name").items():
+            o2 = after.get(key)
+            if o2 is None:
+                continue
+            ds = o2["score"] - o["score"]
+            moved = f"{key[0]} {o['score']:.2f} -> {o2['score']:.2f}"
+            if o["passed"] and not o2["passed"]:
+                broke.append(key[0])
+            elif o2["passed"] and not o["passed"]:
+                fixed.append(key[0])
+            elif ds < -threshold - _EPS:
+                down.append(moved)
+            elif ds > threshold + _EPS:
+                up.append(moved)
+        notes_w = ([f"{', '.join(broke)} broke"] if broke else []) + down
+        if c.get("crashes") and not b.get("crashes"):
+            notes_w = ["crashed"]  # checks on a crashed run's empty output are noise
+        notes_b = ([f"{', '.join(fixed)} fixed"] if fixed else []) + up
+        ds = c["score"] - b["score"]
+        score = f"score {b['score']:.2f} -> {c['score']:.2f}"
+        if notes_w or ds < -threshold - _EPS:
+            worse.append(f"{label}: " + "; ".join(notes_w or [score]))
+        if notes_b or (ds > threshold + _EPS and not notes_w):
+            better.append(f"{label}: " + "; ".join(notes_b or [score]))
+    return worse, better
+
+
+def _by_count(
+    pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float
+) -> tuple[list[str], list[str]]:
+    """Trials: a case regresses only on a significant drop in its pass count.
+
+    One exact test per case, plus one across all cases for a drop spread thin.
+    Tarone's correction keeps the family-wise false-alarm rate at most alpha.
+    """
+    strata = [stats.stratum(_counts(b), _counts(c)) for _, b, c in pairs]
+    tests: list[tuple[list[stats.Stratum], str | None, Row | None, Row | None]] = [
+        ([s], label, b, c) for s, (label, b, c) in zip(strata, pairs, strict=True)
+    ]
+    if len(pairs) > 1:
+        tests.append((strata, None, None, None))
+
+    def significant(worse: bool) -> list[str]:
+        results = [stats.tail(group, lower=worse) for group, *_ in tests]
+        level = stats.tarone([p_min for _, p_min in results], alpha)
+        found = []
+        for (group, label, b, c), (p, _) in zip(tests, results, strict=True):
+            if p > level:
+                continue
+            if b is None or c is None:
+                kb = sum(k - x for x, _, k, _ in group)
+                nb = sum(t - n for _, n, _, t in group)
+                ka, na = sum(s[0] for s in group), sum(s[1] for s in group)
+                found.append(f"all cases: {kb}/{nb} -> {ka}/{na}, p={p:.2g}")
+            else:
+                notes = _checks(b, c, worse)
+                line = f"{label}: {_rate(b)} -> {_rate(c)}, p={p:.2g}"
+                found.append(line + (f" ({', '.join(notes)})" if notes else ""))
+        return found
+
+    return significant(True), significant(False)

@@ -1,17 +1,25 @@
 [project]
 name = "keel-evals"
-version = "0.2.0"
-description = "Reliability harness for LLM agents. Catch breaks, drift, and regressions before production."
+dynamic = ["version"]
+description = "Regression gate for LLM agents: fail the build when one case breaks, even if the average holds."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Preston Jones" }]
-keywords = ["llm", "agents", "evals", "reliability", "rag", "langchain", "langgraph", "observability"]
+keywords = ["llm", "agents", "evals", "regression-testing", "ci", "llm-as-judge", "reliability", "langgraph"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
+  "Environment :: Console",
+  "Framework :: Pytest",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = []
@@ -28,10 +36,18 @@ keel = "keel.cli:main"
 [project.urls]
 Homepage = "https://github.com/pdj555/keel"
 Source = "https://github.com/pdj555/keel"
+Changelog = "https://github.com/pdj555/keel/blob/main/CHANGELOG.md"
+Issues = "https://github.com/pdj555/keel/issues"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/keel/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/keel"]
@@ -39,3 +55,13 @@ packages = ["src/keel"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S311", "S603"]  # pytest asserts, seeded RNG, our own interpreter

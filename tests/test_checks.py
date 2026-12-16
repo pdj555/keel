@@ -1,7 +1,7 @@
 """Direct tests for the public check helpers in keel.checks.
 
 Until this file, the helpers were only exercised indirectly through Suite
-checks: coverage showed regex, is_json, within, and similarity with no
+checks: coverage showed regex and is_json with no
 direct tests at all. These tests pin the documented contracts from
 checks.py's docstrings and the README quickstart.
 """
@@ -9,8 +9,7 @@ checks.py's docstrings and the README quickstart.
 import re
 
 import keel
-from keel.checks import contains, is_json, not_contains, regex, similarity, within
-
+from keel.checks import contains, is_json, not_contains, regex
 
 # ---- contains ------------------------------------------------------------
 
@@ -87,43 +86,8 @@ def test_is_json_rejects_non_json():
     assert not is_json(None)
 
 
-# ---- within -------------------------------------------------------------------
-
-
-def test_within_is_inclusive_of_the_limit():
-    assert within(120, 500)
-    assert within(500, 500)
-    assert not within(501, 500)
-    assert within(0.25, 0.25)
-    assert not within(0.26, 0.25)
-
-
-# ---- similarity -------------------------------------------------------------------
-
-
-def test_similarity_identical_and_disjoint_text():
-    assert similarity("the agent reset the password", "the agent reset the password") == 1.0
-    assert similarity("alpha beta", "gamma delta") == 0.0
-
-
-def test_similarity_empty_inputs():
-    assert similarity("", "") == 1.0
-    assert similarity(None, None) == 1.0
-    assert similarity("something", "") == 0.0
-    assert similarity("", "something") == 0.0
-
-
-def test_similarity_is_jaccard_over_lowercased_word_sets():
-    # intersection {the, quick, fox} = 3, union {the, quick, brown, red, fox} = 5
-    assert similarity("the quick brown fox", "the quick red fox") == 3 / 5
-    # case and repeated words do not change the word sets
-    assert similarity("Reset reset RESET", "reset") == 1.0
-
-
 def test_helpers_are_exported_at_package_top_level():
     assert keel.contains is contains
     assert keel.not_contains is not_contains
     assert keel.regex is regex
     assert keel.is_json is is_json
-    assert keel.within is within
-    assert keel.similarity is similarity

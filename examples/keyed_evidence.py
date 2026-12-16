@@ -1,9 +1,11 @@
 """Offline Keel example: preserve key-to-value bindings in extracted tables."""
+
 import keel
 
 
 def replay():
     suite = keel.Suite("receipt-evidence")
+
     @suite.check
     def evidence_matches(case, result):
         return keel.keyed_rows(result.output, case.expected)
@@ -20,7 +22,8 @@ def replay():
     cases = [keel.Case("Extract the two synthetic receipts", name="receipt-values", expected=expected)]
     before = suite.evaluate(cases, lambda _: good)
     after = suite.evaluate(cases, lambda _: wrong)
-    old_check_passed = sorted(row["as_of"] for row in wrong) == sorted(row["as_of"] for row in expected.values())
+    dates = sorted(row["as_of"] for row in expected.values())
+    old_check_passed = sorted(row["as_of"] for row in wrong) == dates
     return old_check_passed, keel.compare(before, after)
 
 

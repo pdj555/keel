@@ -28,36 +28,34 @@ Quick start:
 
 from . import providers
 from .baseline import Diff, compare
-from .checks import contains, is_json, keyed_rows, not_contains, regex, similarity, within
+from .checks import contains, is_json, keyed_rows, not_contains, regex
 from .core import Case, CheckOutcome, Recorder, Result, Step
 from .judge import llm_judge, parse_score
 from .report import CaseReport, Report
 from .suite import Suite
 from .testing import assert_no_regression
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
-    "Suite",
     "Case",
+    "CaseReport",
+    "CheckOutcome",
+    "Diff",
+    "Recorder",
+    "Report",
     "Result",
     "Step",
-    "Recorder",
-    "CheckOutcome",
-    "Report",
-    "CaseReport",
-    "Diff",
+    "Suite",
+    "__version__",
+    "assert_no_regression",
     "compare",
     "contains",
-    "not_contains",
-    "regex",
     "is_json",
     "keyed_rows",
-    "within",
-    "similarity",
     "llm_judge",
-    "providers",
+    "not_contains",
     "parse_score",
-    "assert_no_regression",
-    "__version__",
+    "providers",
+    "regex",
 ]

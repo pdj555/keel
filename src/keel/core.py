@@ -13,8 +13,9 @@ Everything is stdlib. No heavy dependencies, so it runs anywhere your agent runs
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 
 @dataclass
@@ -49,7 +50,7 @@ class Result:
     steps: list[Step] = field(default_factory=list)
     latency_ms: float = 0.0
     tokens: int = 0
-    error: Optional[str] = None
+    error: str | None = None
 
     @property
     def crashed(self) -> bool:
@@ -104,12 +105,10 @@ class CheckOutcome:
 
     name: str
     passed: bool
-    score: float = field(default=0.0)  # 0..1
+    score: float = math.nan  # 0..1; unset means 1.0 for a pass, 0.0 for a fail
     weight: float = 1.0
     detail: str = ""
 
     def __post_init__(self) -> None:
-        # A bare pass/fail maps to a clean 1.0 / 0.0 score unless told otherwise.
-        if self.score == 0.0 and self.passed:
-            self.score = 1.0
-        self.score = max(0.0, min(1.0, float(self.score)))
+        score = (1.0 if self.passed else 0.0) if math.isnan(self.score) else float(self.score)
+        self.score = max(0.0, min(1.0, score))

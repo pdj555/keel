@@ -15,6 +15,15 @@ inputs:
   threshold:
     description: Score drop that counts as a regression.
     default: "0.05"
+  trials:
+    description: Runs per case. Above 1, cases are compared on pass counts with exact tests, so one bad draw from a sampled agent cannot fail the build.
+    default: "1"
+  alpha:
+    description: With trials, the most often an unchanged agent may fail the gate.
+    default: "0.05"
+  concurrency:
+    description: Agent calls in flight at once. Leave at 1 unless the agent is thread-safe or async.
+    default: "1"
   working-directory:
     description: Directory the paths are relative to.
     default: "."
@@ -33,7 +42,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v6
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
       with:
         python-version: ${{ inputs.python-version }}
     - name: Install keel
@@ -52,6 +61,9 @@ runs:
         SUITE: ${{ inputs.suite }}
         BASELINE: ${{ inputs.baseline }}
         THRESHOLD: ${{ inputs.threshold }}
+        TRIALS: ${{ inputs.trials }}
+        ALPHA: ${{ inputs.alpha }}
+        CONCURRENCY: ${{ inputs.concurrency }}
       run: |
         if [ ! -f "$BASELINE" ]; then
           echo "::error file=$BASELINE::keel baseline missing. Commit it; a missing baseline would make this gate pass vacuously."
@@ -61,7 +73,7 @@ runs:
         report=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/keel-report.XXXXXX")
         trap 'rm -f -- "$report"' EXIT
         status=0
-        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --markdown > "$report" || status=$?
+        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --trials "$TRIALS" --alpha "$ALPHA" --concurrency "$CONCURRENCY" --markdown > "$report" || status=$?
         cat -- "$report"
         cat -- "$report" >> "$GITHUB_STEP_SUMMARY"
         if [ "$status" -eq 0 ]; then

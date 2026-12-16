@@ -1,7 +1,8 @@
 import os
 
-from keel.cli import main
+import pytest
 
+from keel.cli import main
 
 SUITE_FILE = os.path.join(os.path.dirname(__file__), "..", "examples", "suite_demo.py")
 
@@ -54,3 +55,25 @@ def agent(query):
     assert main(args) == 1
     assert "reset" in capsys.readouterr().out
     assert baseline.read_text() == original_baseline
+
+
+def test_cli_timeout_turns_a_hung_agent_into_a_crash(tmp_path, capsys):
+    suite_file = tmp_path / "suite.py"
+    suite_file.write_text(
+        """import asyncio, keel
+suite = keel.Suite('slow')
+suite.check(lambda case, result: not result.crashed, name='answered')
+cases = [keel.Case(i, name=f'c{i}') for i in range(4)]
+async def agent(i):
+    await asyncio.sleep(30 if i == 0 else 0)
+    return 'ok'
+"""
+    )
+    assert main(["run", str(suite_file), "--concurrency", "4", "--timeout", "0.2"]) == 0
+    assert "3 of 4 cases pass" in capsys.readouterr().out
+
+
+def test_cli_rejects_bad_concurrency_and_timeout():
+    for flag, value in (("--concurrency", "0"), ("--timeout", "0"), ("--timeout", "nan")):
+        with pytest.raises(SystemExit):
+            main(["run", SUITE_FILE, flag, value])
