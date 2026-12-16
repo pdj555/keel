@@ -16,7 +16,7 @@ def test_demo_hides_regression_behind_unchanged_average():
 def test_keel_demo_exits_1_and_names_the_broken_case(capsys):
     assert main(["demo"]) == 1
     out = capsys.readouterr().out
-    assert "Regression gate: FAIL" in out
+    assert "FAIL: 1 regression" in out
     assert "password-reset" in out
 
 

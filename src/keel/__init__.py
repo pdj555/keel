@@ -28,7 +28,7 @@ Quick start:
 
 from . import providers
 from .baseline import Diff, compare
-from .checks import contains, is_json, keyed_rows, not_contains, regex, similarity, within
+from .checks import contains, is_json, keyed_rows, not_contains, regex
 from .core import Case, CheckOutcome, Recorder, Result, Step
 from .judge import llm_judge, parse_score
 from .report import CaseReport, Report
@@ -53,8 +53,6 @@ __all__ = [
     "regex",
     "is_json",
     "keyed_rows",
-    "within",
-    "similarity",
     "llm_judge",
     "providers",
     "parse_score",

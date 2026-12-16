@@ -136,7 +136,7 @@ def panel(*models: Model) -> Model:
     """Ask several judges and return the median score text.
 
     One model's quirks stop deciding pass/fail. Each member's answer is parsed
-    with `keel.parse_score` (a reply with no number counts as 0.0, as in
+    with `keel.parse_score` (a reply without a readable 0..1 score counts as 0.0, as in
     `llm_judge`). Members that raise are dropped; the call raises only if every
     member raised.
     """

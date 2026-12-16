@@ -118,7 +118,7 @@ def test_panel_takes_median_and_survives_one_failure():
     def boom(_):
         raise RuntimeError("down")
 
-    judge = providers.panel(lambda p: "0.2", lambda p: "9/10", lambda p: "0.8", boom)
+    judge = providers.panel(lambda p: "0.2", lambda p: "<score>0.9</score>", lambda p: "0.8", boom)
     assert judge("p") == "0.8000"
 
 

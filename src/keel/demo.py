@@ -37,6 +37,7 @@ def evidence() -> dict[str, Any]:
     after = suite.evaluate(cases, lambda query: "Open billing to cancel plan.")
     diff = compare(before, after)
     return {
+        "summary": diff.summary(),
         "baseline": before.to_dict(),
         "current": after.to_dict(),
         "gate_ok": diff.ok,
@@ -54,11 +55,9 @@ def run(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(facts, indent=2))
     else:
-        print(f"Baseline pass rate: {facts['baseline']['pass_rate']:.0%}")
-        print(f"Current pass rate:  {facts['current']['pass_rate']:.0%}")
-        print("Regression gate: " + ("PASS" if facts["gate_ok"] else "FAIL"))
-        for regression in facts["regressions"]:
-            print(f"- {regression}")
+        before, after = facts["baseline"]["pass_rate"], facts["current"]["pass_rate"]
+        print(f"Pass rate: {before:.0%} before, {after:.0%} after")
+        print(facts["summary"])
     return 0 if facts["gate_ok"] else 1
 
 

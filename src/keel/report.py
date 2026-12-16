@@ -126,14 +126,14 @@ class Report:
     def summary(self) -> str:
         k = self.trials
         if k > 1:
+            crashes = f", {self.crashes} crashed" if self.crashes else ""
             return (
                 f"{self.suite}: {self.pass_rate:.0%} of runs pass ({self.n} cases x {k} trials, "
-                f"pass^{k} {self.pass_hat_k:.0%}, score {self.score:.2f}, {self.crashes} crashes)"
+                f"pass^{k} {self.pass_hat_k:.0%}, score {self.score:.2f}{crashes})"
             )
-        return (
-            f"{self.suite}: {self.pass_rate:.0%} cases pass "
-            f"({self.n} cases, score {self.score:.2f}, {self.crashes} crashes)"
-        )
+        crashes = f", {self.crashes} crashed" if self.crashes else ""
+        passed = sum(c.passed for c in self.cases)
+        return f"{self.suite}: {passed} of {self.n} cases pass (score {self.score:.2f}{crashes})"
 
     def to_markdown(self) -> str:
         lines = [f"# keel report: {self.suite}", ""]
@@ -159,18 +159,6 @@ class Report:
         else:
             lines += ["", "All checks passed."]
         return "\n".join(lines)
-
-    def to_html(self) -> str:
-        rows = "".join(
-            f"<tr><td>{n}</td><td>{s['pass_rate']:.0%}</td><td>{s['score']:.2f}</td></tr>"
-            for n, s in self.by_check().items()
-        )
-        return (
-            "<table border='1' cellpadding='6' style='border-collapse:collapse'>"
-            f"<caption>{self.suite}: {self.pass_rate:.0%} pass, score {self.score:.2f}</caption>"
-            "<tr><th>check</th><th>pass rate</th><th>mean score</th></tr>"
-            f"{rows}</table>"
-        )
 
     # ---- serialization (for baselines) -----------------------------------
     def to_dict(self) -> dict[str, Any]:
@@ -203,4 +191,7 @@ def _case_row(label: str, runs: list[CaseReport]) -> dict[str, Any]:
         outcomes.append(_counted(row, passes, n))
     passes = sum(r.passed for r in runs)
     row = {"label": label, "passed": passes == n, "score": sum(r.score for r in runs) / n}
+    crashes = sum(r.result.crashed for r in runs)
+    if crashes:  # absent when zero, so clean baselines keep their shape
+        row["crashes"] = crashes
     return {**_counted(row, passes, n), "outcomes": outcomes}

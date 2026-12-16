@@ -54,26 +54,6 @@ def is_json(text: str) -> bool:
         return False
 
 
-def within(value: float, limit: float) -> bool:
-    """True if value <= limit. Handy for latency or token budgets."""
-    return value <= limit
-
-
-def similarity(a: str, b: str) -> float:
-    """Cheap token-overlap similarity in 0..1 (Jaccard over words).
-
-    Not a semantic score. It is a dependency-free proxy useful for regression
-    detection: if an answer drifts far from a known-good reference, the overlap
-    drops. Swap in an embedding score when you want real semantics.
-    """
-    sa = set((a or "").lower().split())
-    sb = set((b or "").lower().split())
-    if not sa and not sb:
-        return 1.0
-    if not sa or not sb:
-        return 0.0
-    return len(sa & sb) / len(sa | sb)
-
 def keyed_rows(
     rows: object,
     expected: Mapping[str, Mapping[str, object]],

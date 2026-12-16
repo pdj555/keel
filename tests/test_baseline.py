@@ -196,7 +196,7 @@ def test_compare_rejects_case_score_drop_from_reweighting():
     diff = keel.compare(before, after)
 
     assert not diff.ok
-    assert any("case `b`" in r for r in diff.regressions)
+    assert diff.regressions == ["b: score 0.50 -> 0.25"]
 
 
 def test_compare_matches_named_cases_after_reordering():

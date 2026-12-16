@@ -36,3 +36,5 @@ def test_checkoutcome_score_defaults_from_pass():
     # explicit partial score is preserved and clamped
     assert keel.CheckOutcome("x", passed=True, score=0.4).score == 0.4
     assert keel.CheckOutcome("x", passed=True, score=9).score == 1.0
+    # an explicit zero is a zero, even on a pass (a lenient threshold, say)
+    assert keel.CheckOutcome("x", passed=True, score=0.0).score == 0.0

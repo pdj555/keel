@@ -104,12 +104,10 @@ class CheckOutcome:
 
     name: str
     passed: bool
-    score: float = field(default=0.0)  # 0..1
+    score: Optional[float] = None  # 0..1; defaults to 1.0 for a pass, 0.0 for a fail
     weight: float = 1.0
     detail: str = ""
 
     def __post_init__(self) -> None:
-        # A bare pass/fail maps to a clean 1.0 / 0.0 score unless told otherwise.
-        if self.score == 0.0 and self.passed:
-            self.score = 1.0
-        self.score = max(0.0, min(1.0, float(self.score)))
+        score = (1.0 if self.passed else 0.0) if self.score is None else float(self.score)
+        self.score = max(0.0, min(1.0, score))

@@ -63,8 +63,8 @@ def test_regression_names_the_case_and_its_checks():
     diff = keel.compare(before, after)
     assert not diff.ok
     assert diff.alpha == 0.05
-    assert diff.regressions[0].startswith("case `reset` pass 10/10->0/10 (p=")
-    assert diff.regressions[0].endswith(": `correct` 10/10->0/10")
+    assert diff.regressions[0].startswith("reset: 10/10 -> 0/10, p=")
+    assert diff.regressions[0].endswith(" (correct 0/10)")
     assert "family-wise alpha" in diff.to_markdown()
     back = keel.compare(after, before)
     assert back.ok and back.improvements
@@ -79,7 +79,7 @@ def test_trials_report_counts_runs_and_pass_hat_k():
     assert report.pass_rate == 5 / 6
     assert report.pass_hat_k == 0.5
     assert report.summary() == (
-        "s: 83% of runs pass (2 cases x 3 trials, pass^3 50%, score 0.83, 0 crashes)"
+        "s: 83% of runs pass (2 cases x 3 trials, pass^3 50%, score 0.83)"
     )
     row = report.to_dict()["cases"][0]
     assert (row["label"], row["passed"], row["trials"], row["passes"]) == ("case[0]", False, 3, 2)
@@ -111,7 +111,7 @@ def test_removed_cases_still_always_fail():
     suite.check(lambda case, result: True, name="ok")
     before = suite.evaluate([keel.Case("a", name="a"), keel.Case("b", name="b")], str, trials=5)
     after = suite.evaluate([keel.Case("a", name="a")], str, trials=5)
-    assert keel.compare(before, after).regressions == ["case `b` removed"]
+    assert keel.compare(before, after).regressions == ["b: removed"]
 
 
 def test_trials_must_be_a_positive_integer():
