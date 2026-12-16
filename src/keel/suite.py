@@ -6,6 +6,8 @@ Design goals:
 - Never let a crashing agent crash the harness. A thrown exception becomes a
   Result with `error` set and a failing run, which is exactly what you want to
   catch.
+- Agents are sampled. `trials` runs each case several times so the gate can
+  compare pass counts instead of single draws.
 """
 
 from __future__ import annotations
@@ -70,14 +72,22 @@ class Suite:
 
         return wrap(fn) if callable(fn) else wrap
 
-    def evaluate(self, cases: Iterable[Case], agent: Callable) -> Report:
+    def evaluate(self, cases: Iterable[Case], agent: Callable, *, trials: int = 1) -> Report:
+        """Run `agent` on every case, `trials` times each, and apply every check.
+
+        A sampled agent gives different answers to the same input. Several trials
+        per case let `compare` tell a real regression from a bad draw.
+        """
         if not self.checks:
             raise ValueError("suite has no checks; register at least one with @suite.check")
+        if isinstance(trials, bool) or not isinstance(trials, int) or trials < 1:
+            raise ValueError(f"trials must be a positive integer, got {trials!r}")
         reports: list[CaseReport] = []
-        for case in cases:
-            result = _run_agent(agent, case)
-            outcomes = [c.run(case, result) for c in self.checks]
-            reports.append(CaseReport(case=case, result=result, outcomes=outcomes))
+        for index, case in enumerate(cases):
+            for trial in range(trials):
+                result = _run_agent(agent, case)
+                outcomes = [c.run(case, result) for c in self.checks]
+                reports.append(CaseReport(case, result, outcomes, index, trial))
         return Report(suite=self.name, cases=reports)
 
 

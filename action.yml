@@ -15,6 +15,12 @@ inputs:
   threshold:
     description: Score drop that counts as a regression.
     default: "0.05"
+  trials:
+    description: Runs per case. Above 1, cases are compared on pass counts with exact tests, so one bad draw from a sampled agent cannot fail the build.
+    default: "1"
+  alpha:
+    description: With trials, the most often an unchanged agent may fail the gate.
+    default: "0.05"
   working-directory:
     description: Directory the paths are relative to.
     default: "."
@@ -52,6 +58,8 @@ runs:
         SUITE: ${{ inputs.suite }}
         BASELINE: ${{ inputs.baseline }}
         THRESHOLD: ${{ inputs.threshold }}
+        TRIALS: ${{ inputs.trials }}
+        ALPHA: ${{ inputs.alpha }}
       run: |
         if [ ! -f "$BASELINE" ]; then
           echo "::error file=$BASELINE::keel baseline missing. Commit it; a missing baseline would make this gate pass vacuously."
@@ -61,7 +69,7 @@ runs:
         report=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/keel-report.XXXXXX")
         trap 'rm -f -- "$report"' EXIT
         status=0
-        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --markdown > "$report" || status=$?
+        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --trials "$TRIALS" --alpha "$ALPHA" --markdown > "$report" || status=$?
         cat -- "$report"
         cat -- "$report" >> "$GITHUB_STEP_SUMMARY"
         if [ "$status" -eq 0 ]; then

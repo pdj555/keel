@@ -100,6 +100,30 @@ Overall score `1.00` -> `0.00` (`-1.00`), threshold `0.05`.
 CI would FAIL here. The refactor regressed the agent.
 ```
 
+## Sampled agents
+
+At temperature above zero the same input gets different answers, so one run
+against one run is a coin toss. On 20 cases that each pass 80 to 100% of the
+time, a single-run gate fails an unchanged agent 80% of the time. Run each case
+more than once:
+
+```python
+report = suite.evaluate(cases, agent, trials=10)
+```
+
+keel then compares pass counts. A case fails the gate only when its drop is
+significant under Fisher's exact test, and an exact stratified test across all
+cases catches a drop spread too thin to show in any one case. Tarone's
+correction holds the chance that an unchanged agent fails the gate at or below
+`alpha` (default 0.05), however many cases you have. A crash counts as a failed
+run. The summary adds pass^k, the share of cases that passed every trial.
+
+On that agent with `trials=10`, false alarms fall to 1.5% and a 15-point drop
+across every case is caught 99% of the time. With `trials=20`, one case falling
+from 95% to 30% is caught every time. `tests/test_trials.py` replays these
+seeded runs. In CI: `assert_no_regression(..., trials=10)`,
+`keel run suite.py --trials 10`, or `trials: 10` in the Action.
+
 ## How it works
 
 Three plain objects, nothing magic:
