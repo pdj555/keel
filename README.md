@@ -1,43 +1,24 @@
 # keel
 
-**A regression gate for LLM agents. It fails the build when one case breaks, even if the average doesn't move.**
+A regression gate for LLM agents. It fails the build when one case breaks, even if the average holds.
 
 ```console
 $ uvx --from keel-evals keel demo
-Baseline pass rate: 50%
-Current pass rate:  50%
-Regression gate: FAIL
-- case `password-reset` pass True->False, score 1.00->0.00
-- case `password-reset`, check `on_topic` pass True->False, score 1.00->0.00
+Pass rate: 50% before, 50% after
+FAIL: 1 regression
+  password-reset: on_topic broke
 $ echo $?
 1
 ```
 
-Same pass rate before and after. A dashboard of averages calls that a wash: one
-case got fixed, password reset quietly broke. keel compares every case and every
-check against a committed baseline, so the broken one blocks the merge. That run
-needs no API key, no network and no clone. Try it:
+Same pass rate before and after. One case got fixed and password reset broke. keel compares every case and every check against a committed baseline, so the broken one blocks the merge. No API key, no network, no clone.
 
 ```bash
-uvx --from keel-evals keel demo          # or: pip install keel-evals && keel demo
-```
-
-Your agent works in the demo. Then you change a prompt, bump a model version, or
-refactor a tool, and three weeks later support is on fire and nobody knows which
-change did it. Define what "working" means as checks, snapshot it as a baseline,
-and gate every change on it.
-
-- **Any agent.** Your agent is any Python callable. LangGraph, the OpenAI Agents SDK, a raw loop.
-- **Zero dependencies.** The core is the standard library.
-- **Judges from four vendors.** Claude, GPT, Grok and anything on OpenRouter, alone or as a median panel.
-- **One line of CI.** A pytest assertion, a CLI that exits non-zero, or a GitHub Action.
-
-```bash
-pip install keel-evals            # import keel; zero dependencies
+pip install keel-evals            # zero dependencies
 pip install "keel-evals[all]"     # plus the Anthropic and OpenAI SDKs for judges
 ```
 
-## Quickstart
+## Use
 
 ```python
 import keel
@@ -52,196 +33,89 @@ def on_topic(case, result):
 def clean(case, result):
     return result.tool_errors == 0
 
-@suite.check(name="not_a_punt", weight=2)
-def specific(case, result):
-    return keel.not_contains(result.text, ["probably", "let me check"])
-
 cases = [
-    keel.Case("reset my password", expected="reset password"),
-    keel.Case("cancel my plan", expected="cancel plan"),
+    keel.Case("reset my password", expected="reset password", name="reset"),
+    keel.Case("cancel my plan", expected="cancel plan", name="cancel"),
 ]
 
 report = suite.evaluate(cases, my_agent)
-print(report.summary())
+report.save("baseline.json")                     # today's behavior
 
-# lock in today's behavior
-report.save("baseline.json")
-
-# later, gate every change against it
 diff = keel.compare("baseline.json", suite.evaluate(cases, my_agent))
-assert diff.ok, diff.summary()      # drop this line into CI
+assert diff.ok, diff.summary()
 ```
 
-## What a regression looks like
+An agent is any callable: a function, an `async def`, a LangGraph graph behind a function. A check is any `(case, result) -> bool | float | CheckOutcome`. An agent that raises or times out fails its case with the error attached; it never crashes the run.
 
-From `examples/quickstart.py`, where v2 of the agent quietly drops its
-knowledge-base lookup (output trimmed):
+To see inside the agent, accept a second argument and log to it:
 
-```
-support-agent: 100% cases pass (3 cases, score 1.00, 0 crashes)
-
---- ship a 'small' refactor (agent_v2) and re-check ---
-
-support-agent: 0% cases pass (3 cases, score 0.00, 0 crashes)
-
-## keel diff (REGRESSION)
-
-Overall score `1.00` -> `0.00` (`-1.00`), threshold `0.05`.
-
-**Regressions**
-- `on_topic` pass 100%->0%, score 1.00->0.00
-- `no_tool_errors` pass 100%->0%, score 1.00->0.00
-- `not_a_punt` pass 100%->0%, score 1.00->0.00
-- case `case[0]` pass True->False, score 1.00->0.00
-...
-
-CI would FAIL here. The refactor regressed the agent.
+```python
+def my_agent(query, rec):
+    rec.llm(tokens=resp.usage.total_tokens)
+    rec.tool("search", ok=True, ms=120)
+    return answer
 ```
 
 ## Sampled agents
 
-At temperature above zero the same input gets different answers, so one run
-against one run is a coin toss. On 20 cases that each pass 80 to 100% of the
-time, a single-run gate fails an unchanged agent 80% of the time. Run each case
-more than once:
+At temperature above zero, one run against one run is a coin toss. Run each case several times and keel compares pass counts with exact tests: Fisher's per case, a stratified test pooled across cases, and Tarone's correction so the chance an unchanged agent fails stays under `alpha` (default 0.05).
 
 ```python
 report = suite.evaluate(cases, agent, trials=10)
 ```
 
-keel then compares pass counts. A case fails the gate only when its drop is
-significant under Fisher's exact test, and an exact stratified test across all
-cases catches a drop spread too thin to show in any one case. Tarone's
-correction holds the chance that an unchanged agent fails the gate at or below
-`alpha` (default 0.05), however many cases you have. A crash counts as a failed
-run. The summary adds pass^k, the share of cases that passed every trial.
+On 20 cases that each pass 80 to 100% of the time:
 
-On that agent with `trials=10`, false alarms fall to 1.5% and a 15-point drop
-across every case is caught 99% of the time. With `trials=20`, one case falling
-from 95% to 30% is caught every time. `tests/test_trials.py` replays these
-seeded runs. In CI: `assert_no_regression(..., trials=10)`,
-`keel run suite.py --trials 10`, or `trials: 10` in the Action.
+| | false alarms on an unchanged agent | catches |
+|---|---|---|
+| one run each | 78% | |
+| `trials=10` | 1.9% | a 15-point drop across every case, 97% of the time |
+| `trials=20` | | one case falling from 95% to 30%, 99% of the time |
 
-## How it works
+Seeded simulations in [`tests/test_trials.py`](https://github.com/pdj555/keel/blob/main/tests/test_trials.py) hold these rates as tests.
 
-Three plain objects, nothing magic:
+## Speed
 
-- **`Case`** is one input, optionally with an `expected`.
-- **`Result`** is what the agent produced, plus a trace: `output`, `steps`,
-  `latency_ms`, `tokens`, `tool_errors`, and `crashed`.
-- **`Recorder`** is a handle you pass into your agent so it can log tool and LLM
-  calls. Use it and keel sees inside the agent. Ignore it and keel still measures
-  output, latency, and crashes.
-
-You write **checks**: any function `(case, result) -> bool | float | CheckOutcome`.
-keel runs your agent over the cases, applies the checks, and rolls everything into
-a weighted **`Report`** you can print, render to markdown or HTML, save, and diff.
-
-A crashing agent never crashes the harness. An exception becomes a failing
-`Result` with the traceback attached, which is exactly the signal you want.
-
-## Validate extracted records
-
-Use a case's expected rows to check the values **and** their context. For
-example, a number from the wrong filing date is not interchangeable with the
-number for the filing you asked for.
+Calls run one at a time by default, which is safe for agents that are not thread-safe. Raise `concurrency` when yours is, or is async. Set `timeout` so a hung call counts as a crash instead of stalling CI.
 
 ```python
-@suite.check
-def record_evidence(case, result):
-    return keel.keyed_rows(result.output, case.expected, key="id")
+report = suite.evaluate(cases, agent, trials=10, concurrency=16, timeout=60)
 ```
 
-Here `case.expected` is a mapping such as
-`{"revenue": {"value": 95061955, "filing": "2026-11-27"}}`. Order does not
-matter; duplicate, missing or unknown IDs and mismatched selected fields do.
-This does not verify source authenticity. See [the offline example](https://github.com/pdj555/keel/blob/main/examples/keyed_evidence.py).
+40 cases at 250 ms each: 10.0 s at `concurrency=1`, 1.25 s at 8, 0.25 s at 40.
 
-## Works with your stack
+## Judges
 
-keel does not care what is inside the callable. Wrap a LangChain chain, a
-LangGraph graph, a raw OpenAI or Anthropic loop, or a CrewAI crew:
+For qualities a string match can't see, grade with a model. keel makes no network calls of its own; bring any `model(prompt) -> text`, or a built-in adapter:
 
 ```python
-def my_agent(query, rec):
-    rec.llm(tokens=resp.usage.total_tokens)
-    for call in tool_calls:
-        rec.tool(call.name, ok=call.succeeded, ms=call.ms)
-    return final_answer
-```
-
-## Subjective quality: LLM-as-judge
-
-Some qualities are not string matches: helpfulness, tone, instruction-following.
-For those, have a model grade the output. keel ships no API client and makes no
-network calls. You bring any callable `model(prompt) -> text`:
-
-```python
-judge = keel.llm_judge(my_model, rubric="helpful and correct, not evasive", passing=0.7)
+judge = keel.llm_judge(keel.providers.anthropic(), rubric="correct and specific", passing=0.7)
 
 @suite.check(name="quality")
 def quality(case, result):
     return judge(case, result)
 ```
 
-Or use a ready-made judge. Each adapter loads its official SDK only when built:
+`keel.providers.panel(anthropic(), openai(), xai())` takes the median of several vendors. `openrouter("provider/model")` reaches the rest. The answer under review is fenced as data, and the grader must reply with `<score>0.8</score>` or a bare number in 0..1; anything else, a refusal or an error, scores 0. Pin model ids in CI.
+
+## CI
+
+pytest:
 
 ```python
-judge = keel.llm_judge(keel.providers.anthropic(), rubric="correct and specific")
-
-# Three vendors, median score: one model's quirks stop deciding pass/fail.
-panel = keel.providers.panel(
-    keel.providers.anthropic(),                 # claude-opus-5-5, ANTHROPIC_API_KEY
-    keel.providers.openai(),                    # gpt-6-luna, OPENAI_API_KEY
-    keel.providers.xai(),                       # grok-4.7, XAI_API_KEY
-)
-judge = keel.llm_judge(panel, rubric="correct and specific")
-```
-
-`keel.providers.openrouter("provider/model")` reaches anything on OpenRouter. A
-refusal, an incomplete response, or an empty answer raises, so the check fails
-rather than scoring a non-answer. The Anthropic adapter turns on server-side
-refusal fallbacks by default (`fallbacks=False` to disable). Pin model ids in
-CI: a judge that changes underneath you moves scores without a code change.
-
-keel builds the grading prompt, parses the score (tolerating 0..1, 0..10, and
-0..100 scales), and a grader error fails the check instead of passing silently.
-
-## Drop it into CI
-
-One line in your existing pytest suite and a regression can no longer merge:
-
-```python
-import keel
-from my_app import suite, cases, agent
-
 def test_agent_does_not_regress():
-    keel.assert_no_regression(suite, cases, agent, "tests/agent_baseline.json")
+    keel.assert_no_regression(suite, cases, agent, "tests/agent_baseline.json", trials=10)
 ```
 
-First run writes the baseline and passes. After that it fails on regression and
-prints the diff. Accept an intended improvement with `KEEL_UPDATE_BASELINE=1 pytest`.
+The first run writes the baseline. Accept an intended change with `KEEL_UPDATE_BASELINE=1 pytest`.
 
-Comparisons check each baseline case and its check outcomes, as well as aggregate
-scores. A recovery elsewhere cannot hide a new failure. Removing a baseline case
-or check also fails the gate; accept intentional removals by updating the baseline.
-The score threshold applies to individual outcomes and cases too; a passing check
-becoming a failure always counts, even below that threshold.
-
-Give cases unique `name` values when they may be reordered. Unnamed cases use
-positional labels (`case[0]`, `case[1]`, ...); repeated names match in occurrence
-order. Aggregate-only baseline dictionaries still support aggregate comparisons,
-but need case details to detect individual regressions.
-
-Or use the CLI, which exits non-zero on regression:
+CLI, which exits 1 on regression:
 
 ```bash
-keel run suite.py --baseline baseline.json --markdown
+keel run suite.py --baseline baseline.json --trials 10 --concurrency 8 --timeout 60
 ```
 
-Or use the GitHub Action. It refuses to run without a committed baseline (a
-missing one would make the gate pass vacuously), posts the report to the job
-summary, and exposes a `passed` output:
+GitHub Action, which refuses to run without a committed baseline and writes the report to the job summary:
 
 ```yaml
 - uses: actions/checkout@v6
@@ -249,30 +123,15 @@ summary, and exposes a `passed` output:
   with:
     suite: tests/agent_suite.py
     baseline: tests/agent_baseline.json
-    extra-requirements: "-r requirements.txt"
+    trials: 10
 ```
 
-## Why "keel"
+A removed case or check fails the gate, as does any check that went from pass to fail, whatever the average did. Name cases if they may be reordered; unnamed cases match by position.
 
-A keel is the part of a ship that keeps it upright in rough water. Same idea here.
-The model and the prompt are the sail. This is the thing that stops you from
-capsizing in production.
+## Security
 
-## Roadmap
-
-- Embedding-based semantic similarity check (optional extra)
-- HTML report with per-case drill-down
-- A native `pytest11` plugin wrapping `assert_no_regression`
-- Examples for LangChain, LangGraph, and the OpenAI Agents SDK
-- `within_latency(ms)` and `max_tokens(n)` check factories
-
-Issues and PRs welcome. See [CONTRIBUTING.md](https://github.com/pdj555/keel/blob/main/CONTRIBUTING.md) for good first issues.
-
-## Built by
-
-[Preston Jones](https://pdj.dev). keel is the tool I wanted while shipping agents
-where a wrong action moves real money.
+Your suite is trusted code; agent output is not. See [SECURITY.md](https://github.com/pdj555/keel/blob/main/SECURITY.md).
 
 ## License
 
-MIT. See [LICENSE](https://github.com/pdj555/keel/blob/main/LICENSE).
+MIT

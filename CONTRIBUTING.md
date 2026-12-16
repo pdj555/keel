@@ -6,11 +6,11 @@ well-tested, and honest about what it does.
 ## Dev setup
 
 ```bash
-git clone https://github.com/pdj555/keel
-cd keel
+git clone https://github.com/pdj555/keel && cd keel
 pip install -e ".[dev]"
 pytest
-python examples/quickstart.py
+ruff check src tests examples && ruff format --check src tests examples
+pyright src
 ```
 
 ## Principles
@@ -23,13 +23,10 @@ python examples/quickstart.py
 - Prefer clarity over cleverness. Someone should read a module top to bottom and
   understand it.
 
-## Good first issues
+## Wanted
 
-- `within_latency(ms)` and `max_tokens(n)` check factories in `checks.py`.
-- Embedding-based semantic similarity check (optional extra).
-- HTML report with per-case drill-down.
-- A real pytest plugin (`pytest11` entry point) wrapping `assert_no_regression`.
-- Adapters with examples for LangChain, LangGraph, and the OpenAI SDK.
+- A `pytest11` plugin wrapping `assert_no_regression`.
+- Worked examples for LangGraph and the OpenAI Agents SDK.
 
 ## Pull requests
 
