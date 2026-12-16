@@ -16,7 +16,13 @@ $ echo $?
 Same pass rate before and after. A dashboard of averages calls that a wash: one
 case got fixed, password reset quietly broke. keel compares every case and every
 check against a committed baseline, so the broken one blocks the merge. That run
-needs no API key and no network; clone and try it.
+needs no API key and no network. Try it:
+
+```bash
+git clone https://github.com/pdj555/keel && cd keel
+pip install .
+python examples/hidden_regression.py   # exits 1: the gate caught the regression
+```
 
 Your agent works in the demo. Then you change a prompt, bump a model version, or
 refactor a tool, and three weeks later support is on fire and nobody knows which
