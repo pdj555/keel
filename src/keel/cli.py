@@ -4,6 +4,7 @@
     keel run suite.py --markdown              # full markdown report
     keel run suite.py --baseline base.json    # compare; exit 1 on regression
     keel run suite.py --baseline base.json --update-baseline   # write baseline
+    keel demo                                 # see the gate catch a hidden regression
 
 A suite file is any Python file that defines, at module level:
     suite  - a keel.Suite
@@ -21,6 +22,7 @@ import os
 import sys
 from typing import Optional
 
+from . import __version__, demo
 from .baseline import compare
 
 
@@ -77,8 +79,9 @@ def _run(args) -> int:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="keel", description="Reliability harness for LLM agents."
+        prog="keel", description="Regression gate for LLM agents."
     )
+    parser.add_argument("--version", action="version", version=f"keel {__version__}")
     sub = parser.add_subparsers(dest="cmd")
 
     run = sub.add_parser("run", help="evaluate a suite file")
@@ -92,7 +95,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     run.add_argument("--threshold", type=float, default=0.05, help="regression threshold")
     run.add_argument("--markdown", action="store_true", help="print full markdown report")
 
+    demo_parser = sub.add_parser(
+        "demo", help="see the gate catch a regression an unchanged average hides"
+    )
+    demo.add_arguments(demo_parser)
+
     args = parser.parse_args(argv)
+    if args.cmd == "demo":
+        return demo.run(args)
     if args.cmd != "run":
         parser.print_help()
         return 2

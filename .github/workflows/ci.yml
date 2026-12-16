@@ -29,6 +29,37 @@ jobs:
           python examples/hidden_regression.py
           test $? -eq 1
 
+  # Build what PyPI would get, install it where no source tree exists, and run it.
+  # The editable install above can't catch a file missing from the wheel.
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Wheel installs clean and the demo fails the gate
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd "$(mktemp -d)"
+          /tmp/clean/bin/keel --version
+          set +e
+          /tmp/clean/bin/keel demo
+          test $? -eq 1 || exit 1
+          /tmp/clean/bin/python -m keel demo --json > evidence.json
+          test $? -eq 1 || exit 1
+          set -e
+          /tmp/clean/bin/python -c "import json; assert json.load(open('evidence.json'))['gate_ok'] is False"
+
   # Exercise the composite Action itself, not just the Python CLI.
   action:
     runs-on: ubuntu-latest

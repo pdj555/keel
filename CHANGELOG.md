@@ -5,6 +5,26 @@ All notable changes to keel are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+First release on PyPI: `pip install keel-evals`.
+
+### Added
+- `keel demo`: the hidden-regression demo ships inside the package, so
+  `uvx --from keel-evals keel demo` shows the gate catching a regression with no
+  clone, key or network. Exits 1. `--json` prints the evidence.
+- `keel --version`.
+- `keel.keyed_rows`: check extracted records by ID against expected values and
+  their context (for example, the filing date a number came from).
+- Release workflow: builds once, checks the metadata, installs the wheel into a
+  clean environment and runs the demo, then publishes to PyPI by Trusted
+  Publishing with signed attestations. No stored token.
+
+### Changed
+- The GitHub Action verifies consumer outcomes and never overwrites caller files.
+- Version is defined once, in `keel/__init__.py`. License metadata is SPDX.
+
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
@@ -20,7 +40,7 @@ All notable changes to keel are documented here. Format loosely follows
 
 ### Changed
 - Distribution renamed to `keel-evals`; `keel` on PyPI belongs to an unrelated
-  project. The import name stays `keel`. Install from this repository.
+  project. The import name stays `keel`.
 
 ### Fixed
 - Baseline comparisons detect individual case and check regressions even when

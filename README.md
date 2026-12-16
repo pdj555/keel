@@ -3,7 +3,7 @@
 **A regression gate for LLM agents. It fails the build when one case breaks, even if the average doesn't move.**
 
 ```console
-$ python examples/hidden_regression.py
+$ uvx --from keel-evals keel demo
 Baseline pass rate: 50%
 Current pass rate:  50%
 Regression gate: FAIL
@@ -16,12 +16,10 @@ $ echo $?
 Same pass rate before and after. A dashboard of averages calls that a wash: one
 case got fixed, password reset quietly broke. keel compares every case and every
 check against a committed baseline, so the broken one blocks the merge. That run
-needs no API key and no network. Try it:
+needs no API key, no network and no clone. Try it:
 
 ```bash
-git clone https://github.com/pdj555/keel && cd keel
-pip install .
-python examples/hidden_regression.py   # exits 1: the gate caught the regression
+uvx --from keel-evals keel demo          # or: pip install keel-evals && keel demo
 ```
 
 Your agent works in the demo. Then you change a prompt, bump a model version, or
@@ -35,8 +33,8 @@ and gate every change on it.
 - **One line of CI.** A pytest assertion, a CLI that exits non-zero, or a GitHub Action.
 
 ```bash
-pip install "git+https://github.com/pdj555/keel"         # import keel; zero dependencies
-pip install "keel-evals[all] @ git+https://github.com/pdj555/keel"   # plus Anthropic and OpenAI SDKs
+pip install keel-evals            # import keel; zero dependencies
+pip install "keel-evals[all]"     # plus the Anthropic and OpenAI SDKs for judges
 ```
 
 ## Quickstart
@@ -133,7 +131,7 @@ def record_evidence(case, result):
 Here `case.expected` is a mapping such as
 `{"revenue": {"value": 95061955, "filing": "2026-11-27"}}`. Order does not
 matter; duplicate, missing or unknown IDs and mismatched selected fields do.
-This does not verify source authenticity. See [the offline example](examples/keyed_evidence.py).
+This does not verify source authenticity. See [the offline example](https://github.com/pdj555/keel/blob/main/examples/keyed_evidence.py).
 
 ## Works with your stack
 
@@ -219,11 +217,11 @@ keel run suite.py --baseline baseline.json --markdown
 
 Or use the GitHub Action. It refuses to run without a committed baseline (a
 missing one would make the gate pass vacuously), posts the report to the job
-summary, and exposes a `passed` output. Use a reviewed commit SHA until a release tag exists:
+summary, and exposes a `passed` output:
 
 ```yaml
 - uses: actions/checkout@v6
-- uses: pdj555/keel@a09d7e6699ddad33c12363b997a6f3473f4dbfe321b5ad66c95777de0b3a2158
+- uses: pdj555/keel@v0.3.0
   with:
     suite: tests/agent_suite.py
     baseline: tests/agent_baseline.json
@@ -244,7 +242,7 @@ capsizing in production.
 - Examples for LangChain, LangGraph, and the OpenAI Agents SDK
 - `within_latency(ms)` and `max_tokens(n)` check factories
 
-Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for good first issues.
+Issues and PRs welcome. See [CONTRIBUTING.md](https://github.com/pdj555/keel/blob/main/CONTRIBUTING.md) for good first issues.
 
 ## Built by
 
@@ -253,4 +251,4 @@ where a wrong action moves real money.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/pdj555/keel/blob/main/LICENSE).

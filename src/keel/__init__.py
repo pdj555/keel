@@ -35,7 +35,7 @@ from .report import CaseReport, Report
 from .suite import Suite
 from .testing import assert_no_regression
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "Suite",
