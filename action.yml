@@ -21,6 +21,9 @@ inputs:
   alpha:
     description: With trials, the most often an unchanged agent may fail the gate.
     default: "0.05"
+  concurrency:
+    description: Agent calls in flight at once. Leave at 1 unless the agent is thread-safe or async.
+    default: "1"
   working-directory:
     description: Directory the paths are relative to.
     default: "."
@@ -60,6 +63,7 @@ runs:
         THRESHOLD: ${{ inputs.threshold }}
         TRIALS: ${{ inputs.trials }}
         ALPHA: ${{ inputs.alpha }}
+        CONCURRENCY: ${{ inputs.concurrency }}
       run: |
         if [ ! -f "$BASELINE" ]; then
           echo "::error file=$BASELINE::keel baseline missing. Commit it; a missing baseline would make this gate pass vacuously."
@@ -69,7 +73,7 @@ runs:
         report=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/keel-report.XXXXXX")
         trap 'rm -f -- "$report"' EXIT
         status=0
-        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --trials "$TRIALS" --alpha "$ALPHA" --markdown > "$report" || status=$?
+        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --trials "$TRIALS" --alpha "$ALPHA" --concurrency "$CONCURRENCY" --markdown > "$report" || status=$?
         cat -- "$report"
         cat -- "$report" >> "$GITHUB_STEP_SUMMARY"
         if [ "$status" -eq 0 ]; then

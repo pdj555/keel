@@ -53,7 +53,9 @@ def _run(args) -> int:
     cases = _require(mod, "cases")
     agent = _require(mod, "agent")
 
-    report = suite.evaluate(cases, agent, trials=args.trials)
+    report = suite.evaluate(
+        cases, agent, trials=args.trials, concurrency=args.concurrency, timeout=args.timeout
+    )
     print(report.summary())
     if args.markdown:
         print()
@@ -70,17 +72,21 @@ def _run(args) -> int:
 
     diff = compare(args.baseline, report, threshold=args.threshold, alpha=args.alpha)
     print()
-    print(diff.summary())
-    if not diff.ok:
-        print(diff.to_markdown())
-        return 1
-    return 0
+    print(diff.to_markdown() if args.markdown else diff.summary())
+    return 0 if diff.ok else 1
 
 
 def _positive(text: str) -> int:
     value = int(text)
     if value < 1:
         raise argparse.ArgumentTypeError("must be a positive integer")
+    return value
+
+
+def _seconds(text: str) -> float:
+    value = float(text)
+    if not value > 0:
+        raise argparse.ArgumentTypeError("must be a positive number of seconds")
     return value
 
 
@@ -100,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--threshold", type=float, default=0.05, help="regression threshold")
     run.add_argument("--trials", type=_positive, default=1, help="runs per case; compare pass counts exactly")
     run.add_argument("--alpha", type=float, default=0.05, help="false-alarm rate allowed with --trials")
+    run.add_argument("--concurrency", type=_positive, default=1, help="agent calls in flight at once")
+    run.add_argument("--timeout", type=_seconds, help="seconds before an agent call counts as a crash")
     run.add_argument("--markdown", action="store_true", help="print full markdown report")
 
     demo_parser = sub.add_parser("demo", help="see the gate catch a regression an unchanged average hides")
