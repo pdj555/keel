@@ -24,6 +24,17 @@ First release on PyPI: `pip install keel-evals`.
 - The GitHub Action verifies consumer outcomes and never overwrites caller files.
 - Version is defined once, in `keel/__init__.py`. License metadata is SPDX.
 
+### Added
+- `trials`: run each case several times (`Suite.evaluate`, `assert_no_regression`,
+  `keel run --trials`, Action input). Reports with trials are compared on pass
+  counts: Fisher's exact test per case, an exact stratified test across cases,
+  and Tarone's correction so an unchanged agent fails the gate at most `alpha`
+  of the time. On 20 cases passing 80 to 100% of the time, false alarms drop
+  from 80% to 1.5%.
+- `Report.pass_hat_k`: the share of cases that passed every trial.
+
+### Changed
+- A crashed run never passes, even if every check passes on its empty output.
 
 ## [0.2.0] - 2026-12-07
 
