@@ -226,3 +226,29 @@ def test_compare_allows_new_passing_cases_and_checks():
     ]
 
     assert keel.compare(before, suite.evaluate(cases, good_agent)).ok
+
+
+def test_alpha_outside_zero_one_is_rejected():
+    s = keel.Suite("s")
+    s.check(lambda case, result: True, name="ok")
+    report = s.evaluate([keel.Case(1)], lambda x: x)
+    for alpha in (0, 1, -0.1, 1.5):
+        with pytest.raises(ValueError, match="alpha"):
+            keel.compare(report, report, alpha=alpha)
+
+
+def test_mismatched_trials_are_rejected_not_silently_weaker():
+    s = keel.Suite("s")
+    s.check(lambda case, result: True, name="ok")
+    five = s.evaluate([keel.Case(1)], lambda x: x, trials=5)
+    one = s.evaluate([keel.Case(1)], lambda x: x)
+    with pytest.raises(ValueError, match="trial"):
+        keel.compare(five, one)
+
+
+def test_a_drop_of_exactly_the_threshold_is_not_a_regression():
+    s = keel.Suite("s")
+    s.check(lambda case, result: case.input, name="score")
+    before = s.evaluate([keel.Case(1.0, name="a")], lambda x: x)
+    after = s.evaluate([keel.Case(0.95, name="a")], lambda x: x)
+    assert keel.compare(before, after, threshold=0.05).ok

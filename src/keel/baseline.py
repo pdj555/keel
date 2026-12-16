@@ -20,6 +20,8 @@ from .report import Report
 
 Row = dict[str, Any]
 
+_EPS = 1e-9  # 0.95 - 1.0 is -0.05000000000000004; a drop of exactly the threshold isn't one
+
 
 @dataclass
 class Diff:
@@ -82,12 +84,21 @@ def compare(
     Removed cases and checks always regress: a gate that passes because the
     failing test was deleted is not a gate.
     """
+    if not 0 < alpha < 1:
+        raise ValueError(f"alpha must be between 0 and 1, got {alpha!r}")
     base = _load(baseline)
     curr = current.to_dict() if isinstance(current, Report) else current
+    k_base, k_curr = _trials(base), _trials(curr)
+    if k_base != k_curr:
+        # 4/5 against 0/1 is not significant, so a mismatch would hide breaks.
+        raise ValueError(
+            f"baseline ran {k_base} trial(s) per case, this run {k_curr}; "
+            "run with the same trials or update the baseline"
+        )
     removed, pairs = _match(base, curr)
     sampled = any(row.get("trials", 1) > 1 for row in base.get("cases", []) + curr.get("cases", []))
     worse, better = (_by_count if sampled else _by_run)(pairs, threshold, alpha)
-    if not sampled and curr.get("score", 0.0) - base.get("score", 0.0) < -threshold:
+    if not sampled and curr.get("score", 0.0) - base.get("score", 0.0) < -threshold - _EPS:
         worse.append(f"overall score: {base.get('score', 0.0):.2f} -> {curr.get('score', 0.0):.2f}")
     return Diff(
         threshold=threshold,
@@ -97,6 +108,10 @@ def compare(
         improvements=better,
         alpha=alpha if sampled else None,
     )
+
+
+def _trials(row: Row) -> int:
+    return max((case.get("trials", 1) for case in row.get("cases", [])), default=1)
 
 
 def _load(baseline: Report | dict | str) -> Row:
@@ -185,9 +200,9 @@ def _by_run(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -
                 broke.append(key[0])
             elif o2["passed"] and not o["passed"]:
                 fixed.append(key[0])
-            elif ds < -threshold:
+            elif ds < -threshold - _EPS:
                 down.append(moved)
-            elif ds > threshold:
+            elif ds > threshold + _EPS:
                 up.append(moved)
         notes_w = ([f"{', '.join(broke)} broke"] if broke else []) + down
         if c.get("crashes") and not b.get("crashes"):
@@ -195,9 +210,9 @@ def _by_run(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -
         notes_b = ([f"{', '.join(fixed)} fixed"] if fixed else []) + up
         ds = c["score"] - b["score"]
         score = f"score {b['score']:.2f} -> {c['score']:.2f}"
-        if notes_w or ds < -threshold:
+        if notes_w or ds < -threshold - _EPS:
             worse.append(f"{label}: " + "; ".join(notes_w or [score]))
-        if notes_b or (ds > threshold and not notes_w):
+        if notes_b or (ds > threshold + _EPS and not notes_w):
             better.append(f"{label}: " + "; ".join(notes_b or [score]))
     return worse, better
 

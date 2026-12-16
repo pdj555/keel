@@ -15,12 +15,14 @@ Design goals:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import contextvars
 import inspect
+import math
+import threading
 import time
 import traceback
 from collections.abc import Callable, Iterable
-from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -51,7 +53,10 @@ def _normalize(name: str, weight: float, raw: Any) -> CheckOutcome:
     if isinstance(raw, bool):
         return CheckOutcome(name, raw, 1.0 if raw else 0.0, weight)
     if isinstance(raw, (int, float)):
-        score = max(0.0, min(1.0, float(raw)))
+        score = float(raw)
+        if math.isnan(score):
+            return CheckOutcome(name, False, 0.0, weight, "check returned NaN")
+        score = max(0.0, min(1.0, score))
         return CheckOutcome(name, score >= 0.5, score, weight)
     if isinstance(raw, tuple) and len(raw) == 2:  # (passed, detail)
         passed, detail = raw
@@ -127,20 +132,14 @@ class Suite:
         """`evaluate` for code already inside an event loop."""
         self._validate(trials, concurrency, timeout)
         limit = asyncio.Semaphore(concurrency)
-        # Our own pool, not the loop's default: a timed-out sync agent can't be
-        # killed, and asyncio.run() would wait on the default pool for it.
-        pool = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="keel")
 
         async def one(index: int, case: Case, trial: int) -> CaseReport:
             async with limit:
-                result = await _run_agent(agent, case, timeout, pool)
+                result = await _run_agent(agent, case, timeout)
             return self._judge(index, case, trial, result)
 
-        try:
-            runs = [one(i, case, t) for i, case in enumerate(cases) for t in range(trials)]
-            return Report(suite=self.name, cases=list(await asyncio.gather(*runs)))
-        finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+        runs = [one(i, case, t) for i, case in enumerate(cases) for t in range(trials)]
+        return Report(suite=self.name, cases=list(await asyncio.gather(*runs)))
 
     def _validate(self, trials: int, concurrency: int, timeout: float | None) -> None:
         if not self.checks:
@@ -205,22 +204,61 @@ async def _awaited(raw: Any) -> Any:
     return await raw
 
 
-async def _call(agent: Callable, case: Case, rec: Recorder, pool: Executor) -> Any:
-    args = (case.input, rec) if _wants_recorder(agent) else (case.input,)
-    if _is_async(agent):
-        return await agent(*args)
-    context = contextvars.copy_context()
-    raw = await asyncio.get_running_loop().run_in_executor(pool, lambda: context.run(agent, *args))
-    return await raw if inspect.isawaitable(raw) else raw
+class _Crash:
+    """An exception the agent raised, carried past keel's own timeout."""
+
+    def __init__(self, error: str) -> None:
+        self.error = error
 
 
-async def _run_agent(agent: Callable, case: Case, timeout: float | None, pool: Executor) -> Result:
+def _in_thread(fn: Callable[[], Any]) -> asyncio.Future:
+    """Run `fn` on its own daemon thread.
+
+    A sync agent that hangs past its timeout can't be killed. On a daemon thread
+    it neither holds up the runs after it nor keeps the process alive at exit.
+    """
+    loop = asyncio.get_running_loop()
+    future = loop.create_future()
+
+    def settle(value: Any, error: BaseException | None) -> None:
+        if future.done():
+            return
+        if error is None:
+            future.set_result(value)
+        else:
+            future.set_exception(error)
+
+    def work() -> None:
+        try:
+            value, error = fn(), None
+        except BaseException as exc:  # handed to the awaiting coroutine
+            value, error = None, exc
+        with contextlib.suppress(RuntimeError):  # loop closed: this run timed out long ago
+            loop.call_soon_threadsafe(settle, value, error)
+
+    threading.Thread(target=work, name="keel-agent", daemon=True).start()
+    return future
+
+
+async def _call(agent: Callable, case: Case, rec: Recorder) -> Any:
+    try:
+        args = (case.input, rec) if _wants_recorder(agent) else (case.input,)
+        if _is_async(agent):
+            return await agent(*args)
+        context = contextvars.copy_context()
+        raw = await _in_thread(lambda: context.run(agent, *args))
+        return await raw if inspect.isawaitable(raw) else raw
+    except Exception:
+        return _Crash(traceback.format_exc(limit=3).strip())
+
+
+async def _run_agent(agent: Callable, case: Case, timeout: float | None) -> Result:
     rec = Recorder()
     start = time.perf_counter()
     try:
-        raw = await asyncio.wait_for(_call(agent, case, rec, pool), timeout)
-    except asyncio.TimeoutError:
+        raw = await asyncio.wait_for(_call(agent, case, rec), timeout)
+    except asyncio.TimeoutError:  # only keel's: _call catches the agent's own
         return _failed(f"TimeoutError: no answer within {timeout:g}s", rec, start)
-    except Exception:
-        return _failed(traceback.format_exc(limit=3).strip(), rec, start)
+    if isinstance(raw, _Crash):
+        return _failed(raw.error, rec, start)
     return _finish(raw, rec, start)
