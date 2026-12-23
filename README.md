@@ -3,7 +3,8 @@
 A regression gate for LLM agents. It fails the build when one case breaks, even if the average holds.
 
 ```console
-$ uvx --from keel-evals keel demo
+$ pip install git+https://github.com/pdj555/keel@v0.3.0
+$ keel demo
 Pass rate: 50% before, 50% after
 FAIL: 1 regression
   password-reset: on_topic broke
@@ -14,8 +15,8 @@ $ echo $?
 Same pass rate before and after. One case got fixed and password reset broke. keel compares every case and every check against a committed baseline, so the broken one blocks the merge. No API key, no network, no clone.
 
 ```bash
-pip install keel-evals            # zero dependencies
-pip install "keel-evals[all]"     # plus the Anthropic and OpenAI SDKs for judges
+pip install "keel-evals @ git+https://github.com/pdj555/keel@v0.3.0"        # zero dependencies
+pip install "keel-evals[all] @ git+https://github.com/pdj555/keel@v0.3.0"   # plus the Anthropic and OpenAI SDKs for judges
 ```
 
 ## Use
