@@ -11,7 +11,7 @@ interface Props {
   sections?: { id: string; text: string }[];
 }
 const { title, about, path, sections = [] } = Astro.props;
-const full = path === "/" ? "keel, a regression gate for LLM agents" : `${title} | keel`;
+const full = path === "/docs" ? "keel, a regression gate for LLM agents" : `${title} | keel`;
 const url = new URL(path, Astro.site).href;
 ---
 <!doctype html>
@@ -24,7 +24,7 @@ const url = new URL(path, Astro.site).href;
     <meta name="description" content={about} />
     <link rel="canonical" href={url} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    {path !== "/404" && <link rel="alternate" type="text/markdown" href={path === "/" ? "/llms.txt" : `${path}.md`} />}
+    {path !== "/404" && <link rel="alternate" type="text/markdown" href={path === "/docs" ? "/llms.txt" : `${path}.md`} />}
     <meta property="og:type" content="website" />
     <meta property="og:url" content={url} />
     <meta property="og:title" content={full} />

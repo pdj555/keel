@@ -79,7 +79,7 @@ $ echo $?
 1
 ```
 
-Exit code 1 is what [stops a merge](/ci). `keel run --case reset` runs that case alone, and prints the whole answer or the traceback.
+Exit code 1 is what [stops a merge](/docs/ci). `keel run --case reset` runs that case alone, and prints the whole answer or the traceback.
 
 ## Accept a change
 
@@ -93,4 +93,4 @@ The file is plain JSON, so the change shows up in review.
 
 ## Use your agent
 
-Replace the body of `agent` with [a call to yours](/suites#the-agent), then write a case for each thing it must keep doing. If the same question can get two different answers, [run each case several times](/trials).
+Replace the body of `agent` with [a call to yours](/docs/suites#the-agent), then write a case for each thing it must keep doing. If the same question can get two different answers, [run each case several times](/docs/trials).

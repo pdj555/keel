@@ -12,5 +12,5 @@ for (const { entries } of reference.python as { entries: { name: string; id: str
 /** The link for a name, or undefined. `within` is the class being described, whose methods go by their short names. */
 export function link(name: string, within = ""): string | undefined {
   const id = name === within ? undefined : (places.get(name) ?? places.get(`${within}.${name}`));
-  return id && `/python#${id}`;
+  return id && `/docs/python#${id}`;
 }

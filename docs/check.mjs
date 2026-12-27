@@ -3,9 +3,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 const dist = new URL("./dist/", import.meta.url);
-const files = readdirSync(dist);
+const files = readdirSync(dist, { recursive: true });
 const pages = Object.fromEntries(
-  files.filter((f) => f.endsWith(".html")).map((f) => [f === "index.html" ? "/" : `/${f.slice(0, -5)}`, readFileSync(new URL(f, dist), "utf8")]),
+  files.filter((f) => f.endsWith(".html")).map((f) => [`/${f.slice(0, -5)}`, readFileSync(new URL(f, dist), "utf8")]),
 );
 const ids = Object.fromEntries(Object.entries(pages).map(([path, html]) => [path, [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])]));
 const problems = [];

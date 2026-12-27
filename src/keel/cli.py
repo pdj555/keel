@@ -46,7 +46,7 @@ start here:
   keel run --update-baseline  run it and save the baseline
   keel run                    run it again and compare
 
-docs: https://keel.pdj.dev"""
+docs: https://keel.pdj.dev/docs"""
 
 EXIT_CODES = """\
 exit codes:

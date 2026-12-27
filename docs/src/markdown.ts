@@ -69,6 +69,6 @@ export function markdown(page: { data: { title: string }; body?: string }): stri
     .replace(/^import .+\n/gm, "")
     .replace(/^\{\/\*.*\*\/\}\n\n?/gm, "")
     .replace(/^<(\w+) \/>$/gm, (_, name) => components[name]())
-    .replace(/\]\(\/(\w+)/g, "](/$1.md");
+    .replace(/\]\(\/docs\/(\w+)/g, "](/docs/$1.md");
   return `# ${page.data.title}\n\n${body.trim()}\n`;
 }

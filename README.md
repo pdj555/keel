@@ -64,7 +64,7 @@ The build fails if a check that passed now fails, a score drops, the agent crash
     baseline: agent_baseline.json
 ```
 
-Or call [`keel.assert_no_regression`](https://keel.pdj.dev/ci#pytest) from pytest.
+Or call [`keel.assert_no_regression`](https://keel.pdj.dev/docs/ci#pytest) from pytest.
 
 ## Agents that vary
 
@@ -72,13 +72,13 @@ A model can answer the same question two ways, and one unlucky answer looks like
 
 ## Docs
 
-- [Your first gate](https://keel.pdj.dev/start)
-- [Write a suite](https://keel.pdj.dev/suites)
-- [What fails the build](https://keel.pdj.dev/baselines)
-- [Agents that vary](https://keel.pdj.dev/trials)
-- [Grade with a model](https://keel.pdj.dev/judges)
-- [Block the merge](https://keel.pdj.dev/ci)
-- [Command line](https://keel.pdj.dev/cli) and [Python](https://keel.pdj.dev/python) reference
+- [Your first gate](https://keel.pdj.dev/docs/start)
+- [Write a suite](https://keel.pdj.dev/docs/suites)
+- [What fails the build](https://keel.pdj.dev/docs/baselines)
+- [Agents that vary](https://keel.pdj.dev/docs/trials)
+- [Grade with a model](https://keel.pdj.dev/docs/judges)
+- [Block the merge](https://keel.pdj.dev/docs/ci)
+- [Command line](https://keel.pdj.dev/docs/cli) and [Python](https://keel.pdj.dev/docs/python) reference
 
 Your suite is trusted code, and the agent's output is not. See [SECURITY.md](https://github.com/pdj555/keel/blob/main/SECURITY.md).
 

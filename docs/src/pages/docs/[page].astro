@@ -1,8 +1,8 @@
 ---
 import { getCollection, render } from "astro:content";
-import Heading from "../components/Heading.astro";
-import Page from "../layouts/Page.astro";
-import reference from "../reference.json";
+import Heading from "../../components/Heading.astro";
+import Page from "../../layouts/Page.astro";
+import reference from "../../reference.json";
 
 export async function getStaticPaths() {
   const pages = (await getCollection("pages")).sort((a, b) => a.data.order - b.data.order);
@@ -16,13 +16,13 @@ const generated: Record<string, { id: string; text: string }[]> = {
 };
 const written = headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, text: h.text }));
 ---
-<Page title={page.data.title} about={page.data.about} path={`/${page.id}`} sections={[...(generated[page.id] ?? []), ...written]}>
+<Page title={page.data.title} about={page.data.about} path={`/docs/${page.id}`} sections={[...(generated[page.id] ?? []), ...written]}>
   <article>
     <h1>{page.data.title}</h1>
     <Content components={{ h2: Heading }} />
   </article>
   <footer>
-    {next && <p>Next: <a href={`/${next.id}`}>{next.data.title}</a></p>}
-    <p class="plain"><a href={`/${page.id}.md`}>This page as Markdown</a></p>
+    {next && <p>Next: <a href={`/docs/${next.id}`}>{next.data.title}</a></p>}
+    <p class="plain"><a href={`/docs/${page.id}.md`}>This page as Markdown</a></p>
   </footer>
 </Page>

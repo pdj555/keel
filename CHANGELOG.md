@@ -20,7 +20,7 @@ All notable changes to keel are documented here. Format loosely follows
 - `Diff.to_dict()`.
 - `timeout` on the GitHub Action.
 - Python 3.14 and 3.15 are tested.
-- Docs at [keel.pdj.dev](https://keel.pdj.dev). Every example in them runs in the tests.
+- Docs at [keel.pdj.dev/docs](https://keel.pdj.dev/docs). Every example in them runs in the tests.
 
 ### Changed
 - `keel run` names each failed case and check. It used to print only the count.

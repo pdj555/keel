@@ -28,10 +28,10 @@ pip install "keel-evals[all]"
 
 | Provider | Key |
 | --- | --- |
-| [`anthropic()`](/python#providers-anthropic) | `ANTHROPIC_API_KEY` |
-| [`openai()`](/python#providers-openai) | `OPENAI_API_KEY` |
-| [`xai()`](/python#providers-xai) | `XAI_API_KEY` |
-| [`openrouter()`](/python#providers-openrouter) | `OPENROUTER_API_KEY` |
+| [`anthropic()`](/docs/python#providers-anthropic) | `ANTHROPIC_API_KEY` |
+| [`openai()`](/docs/python#providers-openai) | `OPENAI_API_KEY` |
+| [`xai()`](/docs/python#providers-xai) | `XAI_API_KEY` |
+| [`openrouter()`](/docs/python#providers-openrouter) | `OPENROUTER_API_KEY` |
 
 Pass a model ID and keep it fixed. A different judge gives different scores, and the baseline can't tell that from a different agent.
 
@@ -62,4 +62,4 @@ The model must reply with `<score>0.8</score>` or a bare number from 0 to 1. Any
 ## Limits
 
 - The answer being graded could try to talk the judge into a high score. keel marks it as data and tells the judge to ignore instructions in it. That makes the trick harder, and can't rule it out. Keep at least one plain check on anything that matters.
-- A judge varies like any other model. Use [trials](/trials).
+- A judge varies like any other model. Use [trials](/docs/trials).

@@ -37,7 +37,7 @@ keel = "keel.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/pdj555/keel"
-Documentation = "https://keel.pdj.dev"
+Documentation = "https://keel.pdj.dev/docs"
 Source = "https://github.com/pdj555/keel"
 Changelog = "https://github.com/pdj555/keel/blob/main/CHANGELOG.md"
 Issues = "https://github.com/pdj555/keel/issues"

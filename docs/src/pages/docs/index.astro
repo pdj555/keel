@@ -1,16 +1,16 @@
 ---
 import { getCollection } from "astro:content";
 import { Code } from "astro:components";
-import { blocks } from "../blocks.ts";
-import Halves from "../components/Halves.astro";
-import Hull from "../components/Hull.astro";
-import Page from "../layouts/Page.astro";
+import { blocks } from "../../blocks.ts";
+import Halves from "../../components/Halves.astro";
+import Hull from "../../components/Hull.astro";
+import Page from "../../layouts/Page.astro";
 
 const pages = (await getCollection("pages")).sort((a, b) => a.data.order - b.data.order);
 const about = "A regression gate for LLM agents. It fails the build when one case breaks, even if the average holds.";
 const demo = "uvx --from keel-evals keel demo";
 ---
-<Page title="keel" about={about} path="/">
+<Page title="keel" about={about} path="/docs">
   <article class="home">
     <Hull />
     <p>keel compares your agent to a version you trust, one case at a time. If any case breaks, the build fails.</p>
@@ -18,7 +18,7 @@ const demo = "uvx --from keel-evals keel demo";
     <p>See it on your machine. It needs no key, and no model runs.</p>
     <Code code={demo} lang="bash" theme="css-variables" transformers={[blocks]} />
     <ul class="pages">
-      {pages.map((page) => <li><a href={`/${page.id}`}>{page.data.title}</a> <span>{page.data.about.replace("'", "’")}</span></li>)}
+      {pages.map((page) => <li><a href={`/docs/${page.id}`}>{page.data.title}</a> <span>{page.data.about.replace("'", "’")}</span></li>)}
     </ul>
     <p>Or give your agent <a href="/llms-full.txt">every page in one text file</a>.</p>
   </article>

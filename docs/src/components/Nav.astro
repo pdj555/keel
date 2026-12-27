@@ -8,10 +8,10 @@ const groups = [
   { name: "Guides", pages: pages.filter((p) => p.data.order < 7) },
   { name: "Reference", pages: pages.filter((p) => p.data.order >= 7) },
 ];
-const here = pages.find((p) => `/${p.id}` === path);
+const here = pages.find((p) => `/docs/${p.id}` === path);
 ---
 <header class="top">
-  <a class="mark" href="/" aria-current={path === "/" ? "page" : undefined}>keel</a>
+  <a class="mark" href="/docs" aria-current={path === "/docs" ? "page" : undefined}>keel</a>
   <span class="version">{reference.version}</span>
 </header>
 {["wide", "narrow"].map((size) => {
@@ -26,7 +26,7 @@ const here = pages.find((p) => `/${p.id}` === path);
             <ul>
               {group.pages.map((page) => (
                 <li>
-                  <a href={`/${page.id}`} aria-current={page === here ? "page" : undefined}>{page.data.nav}</a>
+                  <a href={`/docs/${page.id}`} aria-current={page === here ? "page" : undefined}>{page.data.nav}</a>
                   {page === here && sections.length > 0 && (
                     <ul>{sections.map((s) => <li><a href={`#${s.id}`}>{s.text}</a></li>)}</ul>
                   )}
