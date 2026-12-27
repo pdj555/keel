@@ -1,0 +1,47 @@
+---
+title: Command line
+nav: Command line
+about: Every command, option and exit code.
+order: 7
+---
+import CommandLine from "../components/CommandLine.astro";
+import ExitCodes from "../components/ExitCodes.astro";
+
+`python -m keel` does the same as `keel`.
+
+<CommandLine />
+
+## Exit codes
+
+<ExitCodes />
+
+## JSON
+
+With `--json`, only the result goes to stdout. Anything your suite prints goes to stderr. `ok` is false exactly when the exit code is 1.
+
+{/* run: keel init && keel run agent_suite.py --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run agent_suite.py --save after.json */}
+
+```console
+$ keel diff before.json after.json --json
+{
+  "ok": false,
+  "score_before": 1.0,
+  "score_after": 0.5,
+  "threshold": 0.05,
+  "alpha": null,
+  "regressions": [
+    "reset: on_topic broke",
+    "overall score: 1.00 -> 0.50"
+  ],
+  "improvements": []
+}
+```
+
+`keel run --json` prints four fields.
+
+| Field | Holds |
+| --- | --- |
+| `ok` | Whether the gate passed |
+| `diff` | The object above, or `null` without a baseline |
+| `failures` | `case`, `check` and `detail` for every failed check |
+| `run` | The run, as [saved in a baseline](/baselines#what-is-in-the-file) |

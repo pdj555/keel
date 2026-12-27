@@ -20,7 +20,15 @@ from typing import Any
 
 @dataclass
 class Case:
-    """A single test input for the agent."""
+    """One input to try on the agent.
+
+    Attributes:
+        input: What the agent receives. Any type.
+        name: Label in reports, and how a case is matched to the baseline. An
+            unnamed case is matched by position.
+        expected: What a good answer contains. Only your checks read it.
+        meta: Anything else your checks need.
+    """
 
     input: Any
     name: str = ""
@@ -28,14 +36,23 @@ class Case:
     meta: dict = field(default_factory=dict)
 
     def label(self, index: int = 0) -> str:
+        """The name, or `case[index]` without one."""
         return self.name or f"case[{index}]"
 
 
 @dataclass
 class Step:
-    """One recorded action the agent took: a tool call, an LLM call, or a note."""
+    """One thing the agent did, as logged on a `Recorder`.
 
-    kind: str  # "tool" | "llm" | "note"
+    Attributes:
+        kind: `"tool"`, `"llm"` or `"note"`.
+        name: What was called.
+        ok: False if it failed.
+        detail: Free text.
+        ms: How long it took, in milliseconds.
+    """
+
+    kind: str
     name: str
     ok: bool = True
     detail: str = ""
@@ -44,7 +61,18 @@ class Step:
 
 @dataclass
 class Result:
-    """What the agent produced for a Case, plus an execution trace."""
+    """What the agent did with one case. Every check receives one.
+
+    keel builds it from whatever the agent returns. An agent can also return a
+    `Result` itself.
+
+    Attributes:
+        output: What the agent returned, or None if it crashed.
+        steps: What the agent logged, in order.
+        latency_ms: How long the call took, in milliseconds.
+        tokens: Total tokens logged.
+        error: The traceback if the agent raised or timed out, else None.
+    """
 
     output: Any = None
     steps: list[Step] = field(default_factory=list)
@@ -54,34 +82,36 @@ class Result:
 
     @property
     def crashed(self) -> bool:
+        """True if the agent raised or timed out."""
         return self.error is not None
 
     @property
     def tool_calls(self) -> int:
+        """Number of tool calls logged."""
         return sum(1 for s in self.steps if s.kind == "tool")
 
     @property
     def tool_errors(self) -> int:
+        """Number of tool calls logged with `ok=False`."""
         return sum(1 for s in self.steps if s.kind == "tool" and not s.ok)
 
     @property
     def text(self) -> str:
-        """Best-effort string view of the output, for text checks."""
+        """The output as a string, for text checks."""
         return self.output if isinstance(self.output, str) else str(self.output)
 
 
 class Recorder:
-    """Passed into the agent so it can record what it did.
+    """Lets the agent log what it did, so checks can read it.
 
-    Your agent code calls:
+    keel passes one to any agent that accepts a second argument. An agent that
+    takes only the input still gets its output, time and crashes measured.
 
-        rec.tool("search_db", ok=True, ms=42)
-        rec.llm(tokens=900, ms=1200)
-        rec.note("fell back to cache")
-
-    keel uses these to compute tool-error rates, token spend, and step counts
-    that your checks can assert on. If your agent ignores the recorder entirely,
-    keel still measures output, latency, and crashes.
+    Example:
+        def agent(query, log):
+            page = search(query)
+            log.tool("search", ok=bool(page), ms=120)
+            return page
     """
 
     def __init__(self) -> None:
@@ -89,23 +119,40 @@ class Recorder:
         self.tokens: int = 0
 
     def tool(self, name: str, ok: bool = True, detail: str = "", ms: float = 0.0) -> None:
+        """Log a tool call."""
         self.steps.append(Step("tool", name, ok, detail, ms))
 
     def llm(self, name: str = "llm", tokens: int = 0, ms: float = 0.0) -> None:
+        """Log a model call and add its tokens to the total."""
         self.tokens += int(tokens)
         self.steps.append(Step("llm", name, True, "", ms))
 
     def note(self, name: str, detail: str = "") -> None:
+        """Log anything else."""
         self.steps.append(Step("note", name, True, detail))
 
 
 @dataclass
 class CheckOutcome:
-    """The result of running one check against one Case/Result pair."""
+    """What one check decided. Return one when a bool or a score is not enough.
+
+    Attributes:
+        name: Name of the check.
+        passed: Whether it passed.
+        score: 0 to 1. Unset means 1 for a pass and 0 for a fail.
+        weight: Share of the case's score. `Suite.check` sets it.
+        detail: Why, shown beside a failure.
+
+    Example:
+        @suite.check
+        def short(case, result):
+            words = len(result.text.split())
+            return keel.CheckOutcome("short", words <= 50, detail=f"{words} words")
+    """
 
     name: str
     passed: bool
-    score: float = math.nan  # 0..1; unset means 1.0 for a pass, 0.0 for a fail
+    score: float = math.nan
     weight: float = 1.0
     detail: str = ""
 

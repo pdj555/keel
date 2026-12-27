@@ -1,0 +1,22 @@
+---
+import { Code } from "astro:components";
+import reference from "../reference.json";
+import Text from "./Text.astro";
+---
+{reference.cli.commands.map((command) => (
+  <section class="entry">
+    <h2 id={command.name}>keel {command.name}</h2>
+    <p>{command.about}</p>
+    <Code code={command.usage} lang="bash" theme="css-variables" />
+    {command.options.length > 0 && (
+      <dl>
+        {command.options.map((option) => (
+          <div>
+            <dt id={`${command.name}-${option.flag.split(" ")[0].replace(/^-+/, "")}`}><code>{option.flag}</code></dt>
+            <dd><Text text={option.help[0].toUpperCase() + option.help.slice(1) + "."} /></dd>
+          </div>
+        ))}
+      </dl>
+    )}
+  </section>
+))}

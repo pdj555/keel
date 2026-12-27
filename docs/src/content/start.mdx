@@ -1,0 +1,104 @@
+---
+title: Your first gate
+nav: Start
+about: Write a suite, save a baseline and watch a broken case fail.
+order: 1
+---
+
+Install keel beside your agent. It needs Python 3.10 or newer and nothing else.
+
+```bash
+pip install "keel-evals @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
+```
+
+## Write a suite
+
+```console
+$ keel init
+created agent_suite.py
+next: keel run agent_suite.py --baseline agent_baseline.json
+```
+
+The file holds the agent, the checks and the cases. It runs as it is, with scripted answers in place of a model.
+
+```python title="agent_suite.py"
+import keel
+
+
+def agent(query):
+    # Call your agent here and return its answer.
+    answers = {
+        "How do I reset my password?": "Open Settings and choose Reset password.",
+        "How do I cancel my plan?": "Open Billing and choose Cancel plan.",
+    }
+    return answers[query]
+
+
+suite = keel.Suite("my-agent")
+
+
+@suite.check
+def on_topic(case, result):
+    return keel.contains(result.text, case.expected)
+
+
+cases = [
+    keel.Case("How do I reset my password?", name="reset", expected="reset password"),
+    keel.Case("How do I cancel my plan?", name="cancel", expected="cancel plan"),
+]
+```
+
+## Save a baseline
+
+Run it once on a version you trust.
+
+```console
+$ keel run agent_suite.py --baseline agent_baseline.json
+my-agent: 2 of 2 cases pass (score 1.00)
+baseline created: agent_baseline.json
+```
+
+Commit `agent_baseline.json`. Every later run is compared to it.
+
+## Break something
+
+Change the reset answer to `Contact support.` and run the same command.
+
+{/* run: sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py */}
+
+```console
+$ keel run agent_suite.py --baseline agent_baseline.json
+my-agent: 1 of 2 cases pass (score 0.50)
+  reset: on_topic failed
+
+FAIL: 2 regressions
+  reset: on_topic broke
+  overall score: 1.00 -> 0.50
+$ echo $?
+1
+```
+
+Exit code 1 is what stops a merge. To see the answer that failed, run that case alone.
+
+```console
+$ keel run agent_suite.py --case reset
+my-agent: 0 of 1 cases pass (score 0.00)
+  reset: on_topic failed
+
+reset
+  Contact support.
+```
+
+## Accept a change
+
+If the new answer is the one you want, replace the baseline and commit it.
+
+```bash
+keel run agent_suite.py --baseline agent_baseline.json --update-baseline
+```
+
+The file is plain JSON, so the change shows up in review.
+
+## Use your agent
+
+Replace the body of `agent` with a call to yours, then write a case for each thing it must keep doing. If the same question can get two different answers, [run each case several times](/trials).

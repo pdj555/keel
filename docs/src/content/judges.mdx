@@ -1,0 +1,65 @@
+---
+title: Grade with a model
+nav: Judges
+about: Score what a string match can't see.
+order: 5
+---
+
+A string match can't tell whether an answer is correct or clear. A judge asks a model to score it.
+
+```python
+judge = keel.llm_judge(keel.providers.anthropic(), rubric="Correct, and says where to click.")
+
+
+@suite.check(name="quality")
+def quality(case, result):
+    return judge(case, result)
+```
+
+It passes at 0.7. Change that with `passing`.
+
+## Providers
+
+These need the vendor's package.
+
+```bash
+pip install "keel-evals[all] @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
+```
+
+| Provider | Key |
+| --- | --- |
+| [`anthropic()`](/python#providers-anthropic) | `ANTHROPIC_API_KEY` |
+| [`openai()`](/python#providers-openai) | `OPENAI_API_KEY` |
+| [`xai()`](/python#providers-xai) | `XAI_API_KEY` |
+| [`openrouter()`](/python#providers-openrouter) | `OPENROUTER_API_KEY` |
+
+Pass a model ID and keep it fixed. A different judge gives different scores, and the baseline can't tell that from a different agent.
+
+Any function that takes a prompt and returns text also works.
+
+```python
+def model(prompt):
+    return my_client.complete(prompt)
+
+
+judge = keel.llm_judge(model, rubric="Correct and specific.", passing=0.8)
+```
+
+## A panel
+
+One model has quirks. A panel asks several and takes the median.
+
+```python
+from keel.providers import anthropic, openai, panel, xai
+
+judge = keel.llm_judge(panel(anthropic(), openai(), xai()), rubric="Correct and specific.")
+```
+
+## What counts as a score
+
+The model must reply with `<score>0.8</score>` or a bare number from 0 to 1. Anything else scores 0, including a refusal, an error or an empty reply.
+
+## Limits
+
+- The answer being graded could try to talk the judge into a high score. keel marks it as data and tells the judge to ignore instructions in it. That makes the trick harder, and can't rule it out. Keep at least one plain check on anything that matters.
+- A judge varies like any other model. Use [trials](/trials).

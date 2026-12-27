@@ -1,0 +1,6 @@
+---
+// Docstring text: escapes HTML and turns `code` into <code>.
+const { text } = Astro.props;
+const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+---
+<Fragment set:html={escaped.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/(\w)'(\w)/g, "$1’$2")} />

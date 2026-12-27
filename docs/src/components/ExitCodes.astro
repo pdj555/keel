@@ -1,0 +1,11 @@
+---
+import reference from "../reference.json";
+---
+<table>
+  <thead><tr><th scope="col">Exit code</th><th scope="col">Meaning</th></tr></thead>
+  <tbody>
+    {reference.cli.exit_codes.map(([code, meaning]) => (
+      <tr><td><code>{code}</code></td><td>{meaning[0].toUpperCase() + meaning.slice(1)}</td></tr>
+    ))}
+  </tbody>
+</table>

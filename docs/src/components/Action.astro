@@ -1,0 +1,16 @@
+---
+import reference from "../reference.json";
+import Text from "./Text.astro";
+---
+<table>
+  <thead><tr><th scope="col">Input</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
+  <tbody>
+    {reference.action.map((input) => (
+      <tr>
+        <td><code>{input.name}</code></td>
+        <td>{input.default === "required" ? "required" : input.default && <code>{input.default}</code>}</td>
+        <td><Text text={input.about} /></td>
+      </tr>
+    ))}
+  </tbody>
+</table>

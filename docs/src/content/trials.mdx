@@ -1,0 +1,49 @@
+---
+title: Agents that vary
+nav: Trials
+about: Tell a real regression from a bad draw.
+order: 4
+---
+import Grid from "../components/Grid.astro";
+import Least from "../components/Least.astro";
+
+Ask a model the same question twice and you can get two answers. With one run per case, one unlucky answer looks like a regression. Run each case several times and keel compares how often it passed.
+
+```bash
+keel run agent_suite.py --baseline agent_baseline.json --trials 10
+```
+
+The baseline remembers the number of trials, and later runs use it.
+
+## How far a case must fall
+
+<Grid />
+
+## How many trials
+
+<Least />
+
+Three trials are too few. Even a fall from 3 of 3 to 0 of 3 could be luck, so nothing fails the build. Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
+
+## How often it is wrong
+
+I simulated 20 cases that each pass 80 to 100% of the time.
+
+| | One run | 10 trials | 20 trials |
+| --- | --- | --- | --- |
+| Nothing changed, but the build fails | 77% | 2% | 2% |
+| Every case passes 15 points less often, and the build fails | 100% | 98% | 100% |
+| One case falls from 95% to 30%, and the build fails | 91% | 80% | 99% |
+
+One run looks sensitive because it fails almost everything. These are shares of 2,000 seeded simulations, rounded. You can [run them yourself](https://github.com/pdj555/keel/blob/main/docs/rates.py).
+
+## How it decides
+
+Each case gets Fisher's exact test on its pass counts. One more test adds up all the cases, to catch a small drop spread across every one. Tarone's correction then keeps the chance that an unchanged agent fails anywhere under `--alpha`, which is 0.05 by default.
+
+The summary also prints a line like `pass^10 80%`. That is the share of cases that passed all ten trials.
+
+## Limits
+
+- Each run must be a fresh one. If a cache returns the same answer ten times, that is one run.
+- The baseline is a sample too. A lucky one makes every later run look worse. If code that has not changed keeps failing, save the baseline again with more trials.

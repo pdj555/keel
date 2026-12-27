@@ -21,6 +21,8 @@ pip install "keel-evals @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
 pip install "keel-evals[all] @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
 ```
 
+[Read the docs](https://keel.pdj.dev), or start with `keel init`.
+
 ## Use
 
 ```python
@@ -71,11 +73,11 @@ On 20 cases that each pass 80 to 100% of the time:
 
 | | false alarms on an unchanged agent | catches |
 |---|---|---|
-| one run each | 78% | |
-| `trials=10` | 1.9% | a 15-point drop across every case, 97% of the time |
-| `trials=20` | | one case falling from 95% to 30%, 99% of the time |
+| one run each | 77% | |
+| `trials=10` | 2.1% | a 15-point drop across every case, 98% of the time |
+| `trials=20` | 2.2% | one case falling from 95% to 30%, 99% of the time |
 
-Seeded simulations in [`tests/test_trials.py`](https://github.com/pdj555/keel/blob/main/tests/test_trials.py) hold these rates as tests.
+These come from 2,000 seeded simulations in [`docs/rates.py`](https://github.com/pdj555/keel/blob/main/docs/rates.py), and [`tests/test_trials.py`](https://github.com/pdj555/keel/blob/main/tests/test_trials.py) checks smaller ones on every change.
 
 ## Speed
 

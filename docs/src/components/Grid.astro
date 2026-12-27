@@ -1,0 +1,29 @@
+---
+// Which falls fail the build at 10 trials. Each cell is a real comparison, made by docs/reference.py.
+import reference from "../reference.json";
+
+const n = reference.grid.length - 1;
+const rows = reference.grid.map((cells, before) => ({ before, cells })).reverse();
+---
+<figure class="grid">
+  <table>
+    <caption>Passes out of {n}. Marked cells fail the build.</caption>
+    <thead>
+      <tr><td></td><th scope="colgroup" colspan={n + 1}>Now</th></tr>
+      <tr><th scope="col">Baseline</th>{rows[0].cells.map((_, now) => <th scope="col">{now}</th>)}</tr>
+    </thead>
+    <tbody>
+      {rows.map(({ before, cells }) => (
+        <tr>
+          <th scope="row">{before}</th>
+          {cells.map((fails, now) => (
+            <td class:list={{ fails, same: now === before }}><span class="hidden">{fails ? "fails" : "passes"}</span></td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <figcaption>
+    A case that passed {n} of {n} fails the build when it falls to {rows[0].cells.lastIndexOf(true)} or fewer. Measured in a suite of ten cases where the other nine always pass.
+  </figcaption>
+</figure>

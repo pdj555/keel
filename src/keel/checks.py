@@ -24,7 +24,13 @@ from collections.abc import Iterable, Mapping
 
 
 def contains(text: str, needles: Iterable[str] | str, *, all_required: bool = False) -> bool:
-    """True if `text` contains the needle(s), case-insensitive."""
+    """True if the text contains the string, ignoring case.
+
+    Args:
+        text: The text to search.
+        needles: A string, or several.
+        all_required: With several, require every one instead of any one.
+    """
     if isinstance(needles, str):
         needles = [needles]
     hay = (text or "").lower()
@@ -35,17 +41,17 @@ def contains(text: str, needles: Iterable[str] | str, *, all_required: bool = Fa
 
 
 def not_contains(text: str, banned: Iterable[str] | str) -> bool:
-    """True if `text` contains none of the banned strings. Good for safety checks."""
+    """True if the text contains none of the banned strings, ignoring case."""
     return not contains(text, banned, all_required=False)
 
 
 def regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool:
-    """True if `pattern` matches anywhere in `text`."""
+    """True if the pattern matches anywhere in the text. Ignores case by default."""
     return re.search(pattern, text or "", flags) is not None
 
 
 def is_json(text: str) -> bool:
-    """True if `text` parses as JSON. Common requirement for tool-calling agents."""
+    """True if the text parses as JSON."""
     try:
         json.loads(text)
         return True
@@ -59,11 +65,28 @@ def keyed_rows(
     *,
     key: str = "id",
 ) -> tuple[bool, str]:
-    """Compare selected scalar fields by unique row ID, not by row position.
+    """Compare extracted rows to the expected ones by ID, whatever their order.
 
-    Expected IDs must be non-empty strings. Expected fields should be JSON
-    scalars; exact types deliberately distinguish, for example, 1 and true.
-    Extra fields are allowed. Extra or duplicate rows are not.
+    Catches right values on the wrong row. Fields you did not list may differ.
+    Missing, extra and duplicate rows fail. Types must match, so 1 is not true.
+
+    Args:
+        rows: A list of dicts, such as the agent's parsed output.
+        expected: The fields each row must have, by ID.
+        key: The field that holds the ID.
+
+    Returns:
+        Whether it passed, and why. Return it straight from a check.
+
+    Example:
+        invoice = keel.Case(
+            "Extract the invoices",
+            expected={"A-1": {"total": 40}, "A-2": {"total": 75}},
+        )
+
+        @suite.check
+        def right_rows(case, result):
+            return keel.keyed_rows(json.loads(result.text), case.expected)
     """
     if not isinstance(rows, list):
         return False, "expected a list of rows"

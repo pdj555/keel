@@ -1,0 +1,11 @@
+---
+import reference from "../reference.json";
+---
+<table>
+  <thead><tr><th scope="col">Trials</th><th scope="col">A case that always passed fails the build at</th></tr></thead>
+  <tbody>
+    {reference.least.map((r) => (
+      <tr><td>{r.trials}</td><td>{r.caught === null ? "never" : `${r.caught} of ${r.trials} or fewer`}</td></tr>
+    ))}
+  </tbody>
+</table>

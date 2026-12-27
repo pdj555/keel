@@ -1,0 +1,56 @@
+---
+import { Code } from "astro:components";
+import reference from "../reference.json";
+import Text from "./Text.astro";
+
+type About = Record<string, string>;
+type Entry = {
+  name: string; id?: string; signature: string; text: string[];
+  about?: About; raises?: About; returns?: string; example?: string; members?: Entry[];
+};
+const sections = reference.python as { title: string; entries: Entry[] }[];
+const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const lists = (e: Entry) => [
+  { label: e.members ? "Fields" : "Parameters", items: e.about },
+  { label: "Raises", items: e.raises },
+];
+---
+{sections.map((section) => (
+  <section>
+    <h2 id={slug(section.title)}>{section.title}</h2>
+    {section.entries.map((entry) => (
+      <section class="entry">
+        <h3 id={entry.id}>{entry.name}</h3>
+        <Code code={entry.signature} lang="python" theme="css-variables" />
+        {entry.text.map((text) => <p><Text text={text} /></p>)}
+        {lists(entry).map(({ label, items }) => items && (
+          <dl aria-label={label} class={label.toLowerCase()}>
+            {Object.entries(items).map(([name, text]) => (
+              <div><dt><code>{name}</code></dt><dd><Text text={text} /></dd></div>
+            ))}
+          </dl>
+        ))}
+        {entry.returns && <p class="returns">Returns <Text text={entry.returns[0].toLowerCase() + entry.returns.slice(1)} /></p>}
+        {entry.example && <Code code={entry.example} lang="python" theme="css-variables" />}
+        {entry.members && entry.members.length > 0 && (
+          <div class="members">
+            {entry.members.map((member) => (
+              <section class="member">
+                <h4 id={`${entry.id}-${member.name}`} class="hidden">{entry.name}.{member.name}</h4>
+                <Code code={member.signature} lang="python" theme="css-variables" />
+                {member.text.map((text) => <p><Text text={text} /></p>)}
+                {lists(member).map(({ items }, i) => items && (
+                  <dl aria-label={i ? "Raises" : "Parameters"} class={i ? "raises" : "parameters"}>
+                    {Object.entries(items).map(([name, text]) => (
+                      <div><dt><code>{name}</code></dt><dd><Text text={text} /></dd></div>
+                    ))}
+                  </dl>
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
+      </section>
+    ))}
+  </section>
+))}

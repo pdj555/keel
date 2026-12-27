@@ -1,0 +1,45 @@
+---
+// The home page comparison. Every verdict was recorded from keel by docs/reference.py;
+// the checkboxes only choose which one shows.
+import reference from "../reference.json";
+
+const cases = [
+  { name: "password-reset", before: 1 },
+  { name: "cancel-plan", before: 0 },
+];
+const key = (now: Record<string, number>) => cases.map((c) => now[c.name]).join("");
+---
+<figure class="halves">
+  <table>
+    <thead>
+      <tr><th scope="col">Case</th><th scope="col">Baseline</th><th scope="col">Now</th><th scope="col">Now passes</th></tr>
+    </thead>
+    <tbody>
+      {cases.map((c, i) => (
+        <tr data-case={i} data-before={c.before}>
+          <th scope="row">{c.name}</th>
+          <td class="before"><i class="bar" aria-hidden="true"></i><span class="word">{c.before ? "pass" : "fail"}</span></td>
+          <td class="now"><i class="bar" aria-hidden="true"></i><span class="word if-pass">pass</span><span class="word if-fail">fail</span></td>
+          <td class="flip"><input type="checkbox" id={`case-${i}`} aria-label={`${c.name} passes now`} checked={!c.before} autocomplete="off" /></td>
+        </tr>
+      ))}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row">Pass rate</th>
+        <td class="before"><i class="bar" aria-hidden="true"></i><span class="word">50%</span></td>
+        <td class="now">
+          <i class="bar" aria-hidden="true"></i>
+          {reference.halves.map((s) => <span class="word" data-state={key(s.now)}>{Math.round(s.rate * 100)}%</span>)}
+        </td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+  <div class="verdict" role="status">
+    {reference.halves.map((s) => (
+      <pre data-state={key(s.now)}><code>{s.says.split("\n").map((line, n) => <span class:list={["line", "out", { fail: n === 0 && !s.ok }]}>{line + "\n"}</span>)}<span class="line exit">{`exit ${s.ok ? 0 : 1}`}</span></code></pre>
+    ))}
+  </div>
+  <figcaption><slot /></figcaption>
+</figure>

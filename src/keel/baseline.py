@@ -25,24 +25,36 @@ _EPS = 1e-9  # 0.95 - 1.0 is -0.05000000000000004; a drop of exactly the thresho
 
 @dataclass
 class Diff:
+    """What changed between two runs. `compare` returns it.
+
+    Attributes:
+        threshold: The score drop allowed.
+        score_before: Overall score of the baseline.
+        score_after: Overall score of the new run.
+        regressions: One line for each thing that got worse.
+        improvements: One line for each thing that got better.
+        alpha: The false-alarm rate allowed, or None without trials.
+    """
+
     threshold: float
     score_before: float
     score_after: float
     regressions: list[str] = field(default_factory=list)
     improvements: list[str] = field(default_factory=list)
-    alpha: float | None = None  # set when trials were compared on pass counts
+    alpha: float | None = None
 
     @property
     def ok(self) -> bool:
-        """True if nothing regressed. Use this as a CI gate."""
+        """True if nothing regressed. This is the gate."""
         return not self.regressions
 
     @property
     def score_delta(self) -> float:
+        """Change in the overall score."""
         return self.score_after - self.score_before
 
     def to_dict(self) -> dict[str, Any]:
-        """The verdict as plain data. `keel diff --json` prints it."""
+        """The verdict as plain data. `keel diff --json` prints this."""
         return {
             "ok": self.ok,
             "score_before": self.score_before,
@@ -54,7 +66,7 @@ class Diff:
         }
 
     def summary(self) -> str:
-        """One verdict line, then one line per regression."""
+        """The verdict in one line, then one line per regression."""
 
         def count(n: int, word: str) -> str:
             return f"{n} {word}" + ("" if n == 1 else "s")
@@ -68,6 +80,7 @@ class Diff:
         return "\n".join([head] + [f"  {r}" for r in self.regressions])
 
     def to_markdown(self) -> str:
+        """The verdict, regressions and improvements as Markdown."""
         gate = (
             f"exact tests at family-wise alpha {self.alpha:g}"
             if self.alpha is not None
@@ -91,10 +104,27 @@ def compare(
     *,
     alpha: float = 0.05,
 ) -> Diff:
-    """Compare a run against a baseline (a Report, its dict, or a saved path).
+    """Compare a run to a baseline, case by case.
 
-    Removed cases and checks always regress: a gate that passes because the
-    failing test was deleted is not a gate.
+    A removed case or check always counts as a regression. A gate that passes
+    because the failing test was deleted is not a gate.
+
+    Args:
+        baseline: A `Report`, its dict, or the path of a saved one.
+        current: The run to judge.
+        threshold: With one run per case, the score drop that counts as a
+            regression.
+        alpha: With trials, the most often an unchanged agent may fail the gate.
+
+    Raises:
+        ValueError: The two runs used different trials, or `alpha` is not between
+            0 and 1.
+
+    Example:
+        suite.evaluate(cases, agent).save("baseline.json")
+
+        diff = keel.compare("baseline.json", suite.evaluate(cases, agent))
+        assert diff.ok, diff.summary()
     """
     if not 0 < alpha < 1:
         raise ValueError(f"alpha must be between 0 and 1, got {alpha!r}")

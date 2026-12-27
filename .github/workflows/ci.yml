@@ -43,9 +43,27 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - run: uvx ruff@0.17.7 check src tests examples
-      - run: uvx ruff@0.17.7 format --check src tests examples
+      - run: uvx ruff@0.17.7 check src tests examples docs/reference.py docs/rates.py
+      - run: uvx ruff@0.17.7 format --check src tests examples docs/reference.py docs/rates.py
       - run: uvx --with anthropic --with openai pyright@1.1.414 src
+
+  # The site builds and no link is broken. tests/test_docs.py runs its examples.
+  docs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npx --yes pnpm@12.15.0 install --frozen-lockfile
+      - run: npx --yes pnpm@12.15.0 build
+      - run: npx --yes pnpm@12.15.0 check
 
   # Supply chain: workflows and the Action audited, optional SDKs scanned for CVEs.
   security:

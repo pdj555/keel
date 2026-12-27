@@ -1,0 +1,1041 @@
+{
+ "version": "0.4.0",
+ "starter": "import keel\n\n\ndef agent(query):\n    # Call your agent here and return its answer.\n    answers = {\n        \"How do I reset my password?\": \"Open Settings and choose Reset password.\",\n        \"How do I cancel my plan?\": \"Open Billing and choose Cancel plan.\",\n    }\n    return answers[query]\n\n\nsuite = keel.Suite(\"my-agent\")\n\n\n@suite.check\ndef on_topic(case, result):\n    return keel.contains(result.text, case.expected)\n\n\ncases = [\n    keel.Case(\"How do I reset my password?\", name=\"reset\", expected=\"reset password\"),\n    keel.Case(\"How do I cancel my plan?\", name=\"cancel\", expected=\"cancel plan\"),\n]\n",
+ "halves": [
+  {
+   "now": {
+    "password-reset": 0.0,
+    "cancel-plan": 0.0
+   },
+   "rate": 0.0,
+   "ok": false,
+   "says": "FAIL: 2 regressions\n  password-reset: on_topic broke\n  overall score: 0.50 -> 0.00"
+  },
+  {
+   "now": {
+    "password-reset": 0.0,
+    "cancel-plan": 1.0
+   },
+   "rate": 0.5,
+   "ok": false,
+   "says": "FAIL: 1 regression\n  password-reset: on_topic broke"
+  },
+  {
+   "now": {
+    "password-reset": 1.0,
+    "cancel-plan": 0.0
+   },
+   "rate": 0.5,
+   "ok": true,
+   "says": "OK: no regressions"
+  },
+  {
+   "now": {
+    "password-reset": 1.0,
+    "cancel-plan": 1.0
+   },
+   "rate": 1.0,
+   "ok": true,
+   "says": "OK: no regressions, 1 improvement"
+  }
+ ],
+ "rules": [
+  {
+   "what": "A check that passed now fails",
+   "before": 0.9,
+   "now": 0.6,
+   "ok": false,
+   "says": [
+    "reset: on_topic broke"
+   ]
+  },
+  {
+   "what": "A score drops by more than 0.05",
+   "before": 1.0,
+   "now": 0.9,
+   "ok": false,
+   "says": [
+    "reset: on_topic 1.00 -> 0.90"
+   ]
+  },
+  {
+   "what": "A score drops by 0.05 or less",
+   "before": 1.0,
+   "now": 0.96,
+   "ok": true,
+   "says": []
+  },
+  {
+   "what": "The agent crashes",
+   "before": 1.0,
+   "now": null,
+   "ok": false,
+   "says": [
+    "reset: crashed",
+    "overall score: 1.00 -> 0.90"
+   ]
+  },
+  {
+   "what": "A case is removed",
+   "before": 1.0,
+   "now": "absent",
+   "ok": false,
+   "says": [
+    "reset: removed"
+   ]
+  },
+  {
+   "what": "A case that failed still fails",
+   "before": 0.0,
+   "now": 0.0,
+   "ok": true,
+   "says": []
+  },
+  {
+   "what": "A case is added and fails",
+   "before": "absent",
+   "now": 0.6,
+   "ok": true,
+   "says": []
+  }
+ ],
+ "grid": [
+  [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ ],
+ "least": [
+  {
+   "trials": 3,
+   "caught": null
+  },
+  {
+   "trials": 5,
+   "caught": 1
+  },
+  {
+   "trials": 10,
+   "caught": 5
+  },
+  {
+   "trials": 20,
+   "caught": 15
+  },
+  {
+   "trials": 30,
+   "caught": 24
+  }
+ ],
+ "cli": {
+  "commands": [
+   {
+    "name": "init",
+    "usage": "keel init [path]",
+    "about": "Write a starter suite.",
+    "options": [
+     {
+      "flag": "path",
+      "help": "file to create (default: agent_suite.py)"
+     }
+    ]
+   },
+   {
+    "name": "run",
+    "usage": "keel run <path> [options]",
+    "about": "Run a suite, and compare it to a baseline if you give one.",
+    "options": [
+     {
+      "flag": "path",
+      "help": "Python file that defines suite, cases and agent"
+     },
+     {
+      "flag": "--baseline FILE",
+      "help": "saved run to compare against; created if it does not exist"
+     },
+     {
+      "flag": "--require-baseline",
+      "help": "fail if the baseline does not exist"
+     },
+     {
+      "flag": "--update-baseline",
+      "help": "replace the baseline with this run"
+     },
+     {
+      "flag": "--save FILE",
+      "help": "also save this run, for keel diff"
+     },
+     {
+      "flag": "--case NAME",
+      "help": "run only this case and print the agent's answer; repeat for more"
+     },
+     {
+      "flag": "--trials N",
+      "help": "runs per case (default: what the baseline used, or 1)"
+     },
+     {
+      "flag": "--concurrency N",
+      "help": "agent calls at once (default: 1)"
+     },
+     {
+      "flag": "--timeout SECONDS",
+      "help": "fail an agent call that takes longer than this"
+     },
+     {
+      "flag": "--threshold N",
+      "help": "with one run per case, the score drop that counts as a regression (default: 0.05)"
+     },
+     {
+      "flag": "--alpha N",
+      "help": "with trials, the most often an unchanged agent may fail the gate (default: 0.05)"
+     },
+     {
+      "flag": "--markdown",
+      "help": "print the full report as Markdown"
+     },
+     {
+      "flag": "--json",
+      "help": "print the result as JSON and nothing else"
+     }
+    ]
+   },
+   {
+    "name": "diff",
+    "usage": "keel diff <before> <after> [options]",
+    "about": "Compare two saved runs without calling the agent.",
+    "options": [
+     {
+      "flag": "before",
+      "help": "saved run to compare against"
+     },
+     {
+      "flag": "after",
+      "help": "saved run to judge"
+     },
+     {
+      "flag": "--threshold N",
+      "help": "with one run per case, the score drop that counts as a regression (default: 0.05)"
+     },
+     {
+      "flag": "--alpha N",
+      "help": "with trials, the most often an unchanged agent may fail the gate (default: 0.05)"
+     },
+     {
+      "flag": "--markdown",
+      "help": "print the full report as Markdown"
+     },
+     {
+      "flag": "--json",
+      "help": "print the result as JSON and nothing else"
+     }
+    ]
+   },
+   {
+    "name": "demo",
+    "usage": "keel demo [options]",
+    "about": "See the gate catch a regression the average hides.",
+    "options": [
+     {
+      "flag": "--json",
+      "help": "print reproducible evidence as JSON"
+     }
+    ]
+   }
+  ],
+  "exit_codes": [
+   [
+    "0",
+    "nothing regressed"
+   ],
+   [
+    "1",
+    "at least one case regressed"
+   ],
+   [
+    "2",
+    "keel could not run: a missing file, a broken suite, a mismatched baseline"
+   ]
+  ]
+ },
+ "action": [
+  {
+   "name": "suite",
+   "about": "Python file defining `suite`, `cases`, and `agent`.",
+   "default": "required"
+  },
+  {
+   "name": "baseline",
+   "about": "Committed baseline JSON. The gate fails if it is missing, so CI never silently creates one.",
+   "default": "required"
+  },
+  {
+   "name": "threshold",
+   "about": "Score drop that counts as a regression.",
+   "default": "0.05"
+  },
+  {
+   "name": "trials",
+   "about": "Runs per case. Leave empty to use what the baseline used. Above 1, cases are compared on pass counts with exact tests, so one bad draw from a sampled agent cannot fail the build.",
+   "default": ""
+  },
+  {
+   "name": "alpha",
+   "about": "With trials, the most often an unchanged agent may fail the gate.",
+   "default": "0.05"
+  },
+  {
+   "name": "concurrency",
+   "about": "Agent calls in flight at once. Leave at 1 unless the agent is thread-safe or async.",
+   "default": "1"
+  },
+  {
+   "name": "timeout",
+   "about": "Seconds before an agent call counts as a crash. Leave empty for no limit.",
+   "default": ""
+  },
+  {
+   "name": "working-directory",
+   "about": "Directory the paths are relative to.",
+   "default": "."
+  },
+  {
+   "name": "python-version",
+   "about": "Python used to run the suite.",
+   "default": "3.12"
+  },
+  {
+   "name": "extra-requirements",
+   "about": "Extra pip requirements for the suite, e.g. \"openai anthropic -r requirements.txt\".",
+   "default": ""
+  }
+ ],
+ "python": [
+  {
+   "title": "Run",
+   "entries": [
+    {
+     "name": "Suite",
+     "id": "suite",
+     "text": [
+      "A named set of checks to run against an agent."
+     ],
+     "example": "suite = keel.Suite(\"support-agent\")\n\n@suite.check\ndef on_topic(case, result):\n    return keel.contains(result.text, case.expected)\n\nreport = suite.evaluate(cases, agent)\nprint(report.summary())",
+     "signature": "keel.Suite(name: str)",
+     "members": [
+      {
+       "name": "check",
+       "signature": "check(\n    fn: CheckFn | None = None,\n    *,\n    name: str | None = None,\n    weight: float = 1.0,\n)",
+       "text": [
+        "Add a check. Use it as `@suite.check` or `@suite.check(name=..., weight=...)`.",
+        "A check takes `(case, result)`. It returns a bool, a score from 0 to 1 that passes at 0.5, a `(passed, detail)` pair, or a `CheckOutcome`. A check that raises, or returns NaN, fails."
+       ],
+       "about": {
+        "fn": "The check function.",
+        "name": "Name in reports. Defaults to the function's name.",
+        "weight": "How much it counts toward the case's score."
+       }
+      },
+      {
+       "name": "evaluate",
+       "signature": "evaluate(\n    cases: Iterable[Case],\n    agent: Callable,\n    *,\n    trials: int = 1,\n    concurrency: int = 1,\n    timeout: float | None = None,\n) -> Report",
+       "text": [
+        "Run the agent on every case and apply every check."
+       ],
+       "about": {
+        "cases": "The cases to run. Results keep their order.",
+        "agent": "Any function or `async def` that takes the input, or the input and a `Recorder`.",
+        "trials": "Runs per case. Use more than 1 when the same input can get different answers.",
+        "concurrency": "Agent calls at once. Above 1, a plain function runs in threads, so it must be thread-safe.",
+        "timeout": "Seconds before a call counts as a crash."
+       },
+       "raises": {
+        "ValueError": "The suite has no checks, or a number is out of range.",
+        "RuntimeError": "Called inside an event loop. Use `aevaluate` there."
+       }
+      },
+      {
+       "name": "aevaluate",
+       "signature": "await aevaluate(\n    cases: Iterable[Case],\n    agent: Callable,\n    *,\n    trials: int = 1,\n    concurrency: int = 1,\n    timeout: float | None = None,\n) -> Report",
+       "text": [
+        "`evaluate`, for code already inside an event loop."
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Case",
+     "id": "case",
+     "text": [
+      "One input to try on the agent."
+     ],
+     "about": {
+      "input": "What the agent receives. Any type.",
+      "name": "Label in reports, and how a case is matched to the baseline. An unnamed case is matched by position.",
+      "expected": "What a good answer contains. Only your checks read it.",
+      "meta": "Anything else your checks need."
+     },
+     "signature": "keel.Case(\n    input: Any,\n    name: str = \"\",\n    expected: Any = None,\n    meta: dict = ...,\n)",
+     "members": [
+      {
+       "name": "label",
+       "signature": "label(index: int = 0) -> str",
+       "text": [
+        "The name, or `case[index]` without one."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Inside a check",
+   "entries": [
+    {
+     "name": "Result",
+     "id": "result",
+     "text": [
+      "What the agent did with one case. Every check receives one.",
+      "keel builds it from whatever the agent returns. An agent can also return a `Result` itself."
+     ],
+     "about": {
+      "output": "What the agent returned, or None if it crashed.",
+      "steps": "What the agent logged, in order.",
+      "latency_ms": "How long the call took, in milliseconds.",
+      "tokens": "Total tokens logged.",
+      "error": "The traceback if the agent raised or timed out, else None."
+     },
+     "signature": "keel.Result(\n    output: Any = None,\n    steps: list[Step] = ...,\n    latency_ms: float = 0.0,\n    tokens: int = 0,\n    error: str | None = None,\n)",
+     "members": [
+      {
+       "name": "crashed",
+       "signature": "crashed: bool",
+       "text": [
+        "True if the agent raised or timed out."
+       ]
+      },
+      {
+       "name": "tool_calls",
+       "signature": "tool_calls: int",
+       "text": [
+        "Number of tool calls logged."
+       ]
+      },
+      {
+       "name": "tool_errors",
+       "signature": "tool_errors: int",
+       "text": [
+        "Number of tool calls logged with `ok=False`."
+       ]
+      },
+      {
+       "name": "text",
+       "signature": "text: str",
+       "text": [
+        "The output as a string, for text checks."
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Recorder",
+     "id": "recorder",
+     "text": [
+      "Lets the agent log what it did, so checks can read it.",
+      "keel passes one to any agent that accepts a second argument. An agent that takes only the input still gets its output, time and crashes measured."
+     ],
+     "example": "def agent(query, log):\n    page = search(query)\n    log.tool(\"search\", ok=bool(page), ms=120)\n    return page",
+     "signature": "keel.Recorder()",
+     "members": [
+      {
+       "name": "tool",
+       "signature": "tool(name: str, ok: bool = True, detail: str = \"\", ms: float = 0.0)",
+       "text": [
+        "Log a tool call."
+       ]
+      },
+      {
+       "name": "llm",
+       "signature": "llm(name: str = \"llm\", tokens: int = 0, ms: float = 0.0)",
+       "text": [
+        "Log a model call and add its tokens to the total."
+       ]
+      },
+      {
+       "name": "note",
+       "signature": "note(name: str, detail: str = \"\")",
+       "text": [
+        "Log anything else."
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Step",
+     "id": "step",
+     "text": [
+      "One thing the agent did, as logged on a `Recorder`."
+     ],
+     "about": {
+      "kind": "`\"tool\"`, `\"llm\"` or `\"note\"`.",
+      "name": "What was called.",
+      "ok": "False if it failed.",
+      "detail": "Free text.",
+      "ms": "How long it took, in milliseconds."
+     },
+     "signature": "keel.Step(\n    kind: str,\n    name: str,\n    ok: bool = True,\n    detail: str = \"\",\n    ms: float = 0.0,\n)",
+     "members": []
+    },
+    {
+     "name": "CheckOutcome",
+     "id": "checkoutcome",
+     "text": [
+      "What one check decided. Return one when a bool or a score is not enough."
+     ],
+     "about": {
+      "name": "Name of the check.",
+      "passed": "Whether it passed.",
+      "score": "0 to 1. Unset means 1 for a pass and 0 for a fail.",
+      "weight": "Share of the case's score. `Suite.check` sets it.",
+      "detail": "Why, shown beside a failure."
+     },
+     "example": "@suite.check\ndef short(case, result):\n    words = len(result.text.split())\n    return keel.CheckOutcome(\"short\", words <= 50, detail=f\"{words} words\")",
+     "signature": "keel.CheckOutcome(\n    name: str,\n    passed: bool,\n    score: float = ...,\n    weight: float = 1.0,\n    detail: str = \"\",\n)",
+     "members": []
+    }
+   ]
+  },
+  {
+   "title": "Ready-made checks",
+   "entries": [
+    {
+     "name": "contains",
+     "id": "contains",
+     "text": [
+      "True if the text contains the string, ignoring case."
+     ],
+     "about": {
+      "text": "The text to search.",
+      "needles": "A string, or several.",
+      "all_required": "With several, require every one instead of any one."
+     },
+     "signature": "keel.contains(\n    text: str,\n    needles: Iterable[str] | str,\n    *,\n    all_required: bool = False,\n) -> bool"
+    },
+    {
+     "name": "not_contains",
+     "id": "not_contains",
+     "text": [
+      "True if the text contains none of the banned strings, ignoring case."
+     ],
+     "signature": "keel.not_contains(text: str, banned: Iterable[str] | str) -> bool"
+    },
+    {
+     "name": "regex",
+     "id": "regex",
+     "text": [
+      "True if the pattern matches anywhere in the text. Ignores case by default."
+     ],
+     "signature": "keel.regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool"
+    },
+    {
+     "name": "is_json",
+     "id": "is_json",
+     "text": [
+      "True if the text parses as JSON."
+     ],
+     "signature": "keel.is_json(text: str) -> bool"
+    },
+    {
+     "name": "keyed_rows",
+     "id": "keyed_rows",
+     "text": [
+      "Compare extracted rows to the expected ones by ID, whatever their order.",
+      "Catches right values on the wrong row. Fields you did not list may differ. Missing, extra and duplicate rows fail. Types must match, so 1 is not true."
+     ],
+     "about": {
+      "rows": "A list of dicts, such as the agent's parsed output.",
+      "expected": "The fields each row must have, by ID.",
+      "key": "The field that holds the ID."
+     },
+     "returns": "Whether it passed, and why. Return it straight from a check.",
+     "example": "invoice = keel.Case(\n    \"Extract the invoices\",\n    expected={\"A-1\": {\"total\": 40}, \"A-2\": {\"total\": 75}},\n)\n\n@suite.check\ndef right_rows(case, result):\n    return keel.keyed_rows(json.loads(result.text), case.expected)",
+     "signature": "keel.keyed_rows(\n    rows: object,\n    expected: Mapping[str, Mapping[str, object]],\n    *,\n    key: str = \"id\",\n) -> tuple[bool, str]"
+    }
+   ]
+  },
+  {
+   "title": "Results",
+   "entries": [
+    {
+     "name": "Report",
+     "id": "report",
+     "text": [
+      "Everything one evaluation produced. `Suite.evaluate` returns it."
+     ],
+     "about": {
+      "suite": "Name of the suite.",
+      "cases": "One `CaseReport` per run, in case order."
+     },
+     "signature": "keel.Report(suite: str, cases: list[CaseReport] = ...)",
+     "members": [
+      {
+       "name": "runs",
+       "signature": "runs() -> list[tuple[str, list[CaseReport]]]",
+       "text": [
+        "Each case's label and its runs, in case order."
+       ]
+      },
+      {
+       "name": "trials",
+       "signature": "trials: int",
+       "text": [
+        "Runs per case."
+       ]
+      },
+      {
+       "name": "n",
+       "signature": "n: int",
+       "text": [
+        "Number of cases, not runs."
+       ]
+      },
+      {
+       "name": "pass_hat_k",
+       "signature": "pass_hat_k: float",
+       "text": [
+        "Share of cases that passed every trial."
+       ]
+      },
+      {
+       "name": "pass_rate",
+       "signature": "pass_rate: float",
+       "text": [
+        "Share of runs that passed."
+       ]
+      },
+      {
+       "name": "score",
+       "signature": "score: float",
+       "text": [
+        "Mean score of every run."
+       ]
+      },
+      {
+       "name": "crashes",
+       "signature": "crashes: int",
+       "text": [
+        "Number of runs that crashed."
+       ]
+      },
+      {
+       "name": "by_check",
+       "signature": "by_check() -> dict[str, dict[str, float]]",
+       "text": [
+        "Pass rate and mean score of each check, by name."
+       ]
+      },
+      {
+       "name": "failures",
+       "signature": "failures() -> list[tuple[str, str, str]]",
+       "text": [
+        "Case label, check name and detail for every failed check.",
+        "With trials, there is one row per case and check, and the detail says how many trials failed."
+       ]
+      },
+      {
+       "name": "summary",
+       "signature": "summary() -> str",
+       "text": [
+        "The result in one line."
+       ]
+      },
+      {
+       "name": "to_markdown",
+       "signature": "to_markdown() -> str",
+       "text": [
+        "The full report as Markdown."
+       ]
+      },
+      {
+       "name": "to_dict",
+       "signature": "to_dict() -> dict[str, Any]",
+       "text": [
+        "Labels, pass counts and scores as plain data, without inputs or answers."
+       ]
+      },
+      {
+       "name": "save",
+       "signature": "save(path: str)",
+       "text": [
+        "Write `to_dict()` to a JSON file, to compare against later."
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CaseReport",
+     "id": "casereport",
+     "text": [
+      "One run of one case. With trials, a case has several."
+     ],
+     "about": {
+      "case": "The case.",
+      "result": "What the agent did.",
+      "outcomes": "What each check decided.",
+      "index": "The case's position in the suite.",
+      "trial": "Which run of the case this is, from 0."
+     },
+     "signature": "keel.CaseReport(\n    case: Case,\n    result: Result,\n    outcomes: list[CheckOutcome],\n    index: int | None = None,\n    trial: int = 0,\n)",
+     "members": [
+      {
+       "name": "passed",
+       "signature": "passed: bool",
+       "text": [
+        "True if the agent did not crash and every check passed."
+       ]
+      },
+      {
+       "name": "score",
+       "signature": "score: float",
+       "text": [
+        "Weighted mean of the check scores."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Compare two runs",
+   "entries": [
+    {
+     "name": "compare",
+     "id": "compare",
+     "text": [
+      "Compare a run to a baseline, case by case.",
+      "A removed case or check always counts as a regression. A gate that passes because the failing test was deleted is not a gate."
+     ],
+     "about": {
+      "baseline": "A `Report`, its dict, or the path of a saved one.",
+      "current": "The run to judge.",
+      "threshold": "With one run per case, the score drop that counts as a regression.",
+      "alpha": "With trials, the most often an unchanged agent may fail the gate."
+     },
+     "raises": {
+      "ValueError": "The two runs used different trials, or `alpha` is not between 0 and 1."
+     },
+     "example": "suite.evaluate(cases, agent).save(\"baseline.json\")\n\ndiff = keel.compare(\"baseline.json\", suite.evaluate(cases, agent))\nassert diff.ok, diff.summary()",
+     "signature": "keel.compare(\n    baseline: Report | dict | str,\n    current: Report | dict,\n    threshold: float = 0.05,\n    *,\n    alpha: float = 0.05,\n) -> Diff"
+    },
+    {
+     "name": "Diff",
+     "id": "diff",
+     "text": [
+      "What changed between two runs. `compare` returns it."
+     ],
+     "about": {
+      "threshold": "The score drop allowed.",
+      "score_before": "Overall score of the baseline.",
+      "score_after": "Overall score of the new run.",
+      "regressions": "One line for each thing that got worse.",
+      "improvements": "One line for each thing that got better.",
+      "alpha": "The false-alarm rate allowed, or None without trials."
+     },
+     "signature": "keel.Diff(\n    threshold: float,\n    score_before: float,\n    score_after: float,\n    regressions: list[str] = ...,\n    improvements: list[str] = ...,\n    alpha: float | None = None,\n)",
+     "members": [
+      {
+       "name": "ok",
+       "signature": "ok: bool",
+       "text": [
+        "True if nothing regressed. This is the gate."
+       ]
+      },
+      {
+       "name": "score_delta",
+       "signature": "score_delta: float",
+       "text": [
+        "Change in the overall score."
+       ]
+      },
+      {
+       "name": "to_dict",
+       "signature": "to_dict() -> dict[str, Any]",
+       "text": [
+        "The verdict as plain data. `keel diff --json` prints this."
+       ]
+      },
+      {
+       "name": "summary",
+       "signature": "summary() -> str",
+       "text": [
+        "The verdict in one line, then one line per regression."
+       ]
+      },
+      {
+       "name": "to_markdown",
+       "signature": "to_markdown() -> str",
+       "text": [
+        "The verdict, regressions and improvements as Markdown."
+       ]
+      }
+     ]
+    },
+    {
+     "name": "assert_no_regression",
+     "id": "assert_no_regression",
+     "text": [
+      "Fail a test if the agent regressed. Works in pytest or any test runner.",
+      "If the baseline file does not exist, this run is saved as the baseline and the test passes. Commit that file."
+     ],
+     "about": {
+      "suite": "The suite to run.",
+      "cases": "The cases to run.",
+      "agent": "The agent under test.",
+      "baseline": "Path of the baseline file.",
+      "threshold": "With one run per case, the score drop that counts as a regression.",
+      "trials": "Runs per case.",
+      "alpha": "With trials, the most often an unchanged agent may fail the gate.",
+      "concurrency": "Agent calls at once.",
+      "timeout": "Seconds before a call counts as a crash.",
+      "update": "Replace the baseline with this run. Defaults to whether `KEEL_UPDATE_BASELINE` is set."
+     },
+     "raises": {
+      "AssertionError": "Something regressed. The message says what."
+     },
+     "signature": "keel.assert_no_regression(\n    suite: Suite,\n    cases: Iterable[Case],\n    agent,\n    baseline: str,\n    *,\n    threshold: float = 0.05,\n    trials: int = 1,\n    alpha: float = 0.05,\n    concurrency: int = 1,\n    timeout: float | None = None,\n    update: bool | None = None,\n) -> Report"
+    }
+   ]
+  },
+  {
+   "title": "Judges",
+   "entries": [
+    {
+     "name": "llm_judge",
+     "id": "llm_judge",
+     "text": [
+      "Make a check that asks a model to score the answer.",
+      "If the model raises or its reply has no readable score, the check fails with a score of 0."
+     ],
+     "about": {
+      "model": "Any function that takes a prompt and returns the reply. See `keel.providers`.",
+      "rubric": "What a good answer is, in plain words.",
+      "name": "Name in reports, when you pass the judge straight to `suite.check`.",
+      "weight": "Kept on the outcome. `Suite.check` sets the weight that counts.",
+      "passing": "Lowest score that passes.",
+      "build_prompt": "Your own prompt, from `(case, result)`. Ask for `<score>X</score>`."
+     },
+     "signature": "keel.llm_judge(\n    model: Model,\n    rubric: str,\n    *,\n    name: str = \"llm_judge\",\n    weight: float = 1.0,\n    passing: float = 0.7,\n    build_prompt: PromptBuilder | None = None,\n) -> Callable[[Case, Result], CheckOutcome]"
+    },
+    {
+     "name": "parse_score",
+     "id": "parse_score",
+     "text": [
+      "Read a score from 0 to 1 out of a judge's reply.",
+      "Takes the last `<score>X</score>`, or a reply that is only a number. Anything else scores 0, so an answer that quotes \"score: 1.0\" can't grade itself."
+     ],
+     "signature": "keel.parse_score(text: Any) -> float"
+    }
+   ]
+  },
+  {
+   "title": "Providers",
+   "entries": [
+    {
+     "name": "providers.anthropic",
+     "id": "providers-anthropic",
+     "text": [
+      "Claude. Reads `ANTHROPIC_API_KEY`."
+     ],
+     "about": {
+      "model": "Model ID. Pin it in CI.",
+      "effort": "How hard the model thinks. None uses the model's default.",
+      "max_tokens": "Longest reply.",
+      "fallbacks": "Let Anthropic rerun a declined request on another model instead of failing the check.",
+      "client": "Your own `anthropic.Anthropic` client."
+     },
+     "signature": "keel.providers.anthropic(\n    model: str = \"claude-opus-5-5\",\n    *,\n    effort: str | None = \"low\",\n    max_tokens: int = 16000,\n    fallbacks: bool = True,\n    client: Any = None,\n) -> Model"
+    },
+    {
+     "name": "providers.openai",
+     "id": "providers-openai",
+     "text": [
+      "OpenAI. Reads `OPENAI_API_KEY`."
+     ],
+     "signature": "keel.providers.openai(\n    model: str = \"gpt-6-luna\",\n    *,\n    max_output_tokens: int = 4000,\n    client: Any = None,\n) -> Model"
+    },
+    {
+     "name": "providers.xai",
+     "id": "providers-xai",
+     "text": [
+      "Grok, from xAI. Reads `XAI_API_KEY`."
+     ],
+     "signature": "keel.providers.xai(\n    model: str = \"grok-4.7\",\n    *,\n    max_output_tokens: int = 4000,\n    client: Any = None,\n) -> Model"
+    },
+    {
+     "name": "providers.openrouter",
+     "id": "providers-openrouter",
+     "text": [
+      "Any model on OpenRouter, as `provider/model`. Reads `OPENROUTER_API_KEY`.",
+      "The default is an alias that moves when the provider ships a new model, which can move your scores. Pin a model ID in CI."
+     ],
+     "signature": "keel.providers.openrouter(\n    model: str = \"~x-ai/grok-latest\",\n    *,\n    max_output_tokens: int = 4000,\n    client: Any = None,\n) -> Model"
+    },
+    {
+     "name": "providers.panel",
+     "id": "providers-panel",
+     "text": [
+      "Ask several models and use the median score.",
+      "A reply without a readable score counts as 0. A model that raises is left out, and the panel raises only if every model did."
+     ],
+     "signature": "keel.providers.panel(*models: Model) -> Model"
+    },
+    {
+     "name": "providers.ProviderError",
+     "id": "providers-providererror",
+     "text": [
+      "The model declined or returned nothing a judge can score."
+     ],
+     "signature": "class keel.providers.ProviderError"
+    }
+   ]
+  }
+ ]
+}

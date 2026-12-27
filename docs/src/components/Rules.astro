@@ -1,0 +1,22 @@
+---
+import reference from "../reference.json";
+
+const show = (value: number | string | null) =>
+  value === null ? "crash" : typeof value === "string" ? "none" : value.toFixed(2);
+const width = (value: number | string | null) => (typeof value === "number" ? value : 0);
+---
+<table class="rules">
+  <thead>
+    <tr><th scope="col">What changed</th><th scope="col">Baseline</th><th scope="col">Now</th><th scope="col">Build</th></tr>
+  </thead>
+  <tbody>
+    {reference.rules.map((r) => (
+      <tr class:list={{ broke: !r.ok }}>
+        <th scope="row">{r.what}</th>
+        <td class="before" style={`--score:${width(r.before)}`}><i class="bar" aria-hidden="true"></i><span class="word">{show(r.before)}</span></td>
+        <td class="now" style={`--score:${width(r.now)}`}><i class="bar" aria-hidden="true"></i><span class="word">{show(r.now)}</span></td>
+        <td class="build">{r.ok ? "passes" : "fails"}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
