@@ -32,7 +32,7 @@ inputs:
     default: "."
   python-version:
     description: Python used to run the suite.
-    default: "3.12"
+    default: "3.14"
   extra-requirements:
     description: Extra pip requirements for the suite, e.g. "openai anthropic -r requirements.txt".
     default: ""
