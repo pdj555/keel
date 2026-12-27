@@ -24,6 +24,7 @@ All notable changes to keel are documented here. Format loosely follows
 
 ### Fixed
 - Exit 1 now always means a regression. A suite that raised, an unreadable baseline or mismatched trials also exited 1; they exit 2.
+- An agent or check that calls `sys.exit(0)` fails its case. It used to end the run with exit 0, which passed the gate.
 - A suite can import modules beside it and in the current directory. The `keel` command could import neither.
 
 ## [0.3.0] - 2026-12-16

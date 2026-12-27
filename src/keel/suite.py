@@ -31,6 +31,9 @@ from .report import CaseReport, Report
 
 CheckFn = Callable[[Case, Result], Any]
 
+# SystemExit too: an agent or check that calls sys.exit(0) must not end the run as a pass.
+_CRASHES = (Exception, SystemExit)
+
 
 @dataclass
 class _Check:
@@ -41,7 +44,7 @@ class _Check:
     def run(self, case: Case, result: Result) -> CheckOutcome:
         try:
             raw = self.fn(case, result)
-        except Exception as exc:  # a check that throws is a failed check, not a crash
+        except _CRASHES as exc:  # a check that throws is a failed check, not a crash
             return CheckOutcome(self.name, False, 0.0, self.weight, f"check raised: {exc}")
         return _normalize(self.name, self.weight, raw)
 
@@ -195,7 +198,7 @@ def _run_sync(agent: Callable, case: Case) -> Result:
         raw = agent(case.input, rec) if _wants_recorder(agent) else agent(case.input)
         if inspect.isawaitable(raw):  # a plain function that returned a coroutine
             raw = asyncio.run(_awaited(raw))
-    except Exception:
+    except _CRASHES:
         return _failed(traceback.format_exc(limit=3).strip(), rec, start)
     return _finish(raw, rec, start)
 
@@ -248,7 +251,7 @@ async def _call(agent: Callable, case: Case, rec: Recorder) -> Any:
         context = contextvars.copy_context()
         raw = await _in_thread(lambda: context.run(agent, *args))
         return await raw if inspect.isawaitable(raw) else raw
-    except Exception:
+    except _CRASHES:
         return _Crash(traceback.format_exc(limit=3).strip())
 
 

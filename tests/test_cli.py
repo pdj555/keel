@@ -295,3 +295,19 @@ def test_rates_outside_zero_to_one_are_rejected_before_the_agent_runs(folder):
             with pytest.raises(SystemExit) as stop:
                 main([*command, flag, value])
             assert stop.value.code == 2
+
+
+@pytest.mark.parametrize("flags", [[], ["--concurrency", "2"]])
+@pytest.mark.parametrize("where", ["agent", "async agent", "check"])
+def test_an_exit_inside_the_run_cannot_pass_the_gate(folder, capsys, where, flags):
+    assert main(["run", "suite.py", "--baseline", "base.json"]) == 0
+    source = {
+        "agent": SUITE.replace("    return {", "    raise SystemExit(0)\n    return {"),
+        "async agent": SUITE.replace("def agent", "async def agent").replace(
+            "    return {", "    raise SystemExit(0)\n    return {"
+        ),
+        "check": SUITE.replace("    return keel", "    raise SystemExit(0)\n    return keel"),
+    }[where]
+    (folder / "exits.py").write_text(source)
+    assert main(["run", "exits.py", "--baseline", "base.json", *flags]) == 1
+    assert "FAIL: " in capsys.readouterr().out
