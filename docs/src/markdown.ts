@@ -27,18 +27,18 @@ const components: Record<string, () => string> = {
       ["What changed", "Baseline", "Now", "Build"],
       reference.rules.map((r) => [r.what, amount(r.before), amount(r.now), r.ok ? "passes" : "fails"]),
     ),
-  Grid: () =>
-    table(
-      ["Baseline passes, of 10", "Build fails at this many or fewer"],
-      reference.grid
-        .map((cells, before) => [before, cells.includes(true) ? cells.lastIndexOf(true) || "0" : "never"])
-        .reverse(),
-    ),
-  Least: () =>
-    table(
-      ["Trials", "A case that always passed fails the build at"],
-      reference.least.map((r) => [r.trials, r.caught === null ? "never" : `${r.caught} of ${r.trials} or fewer`]),
-    ),
+  Falls: () =>
+    reference.falls
+      .map(({ trials, most }) =>
+        most.every((k) => k === null)
+          ? `With ${trials} trials, nothing fails the build. Any fall could be luck.`
+          : `With ${trials} trials:\n\n` +
+            table(
+              [`Baseline passes, of ${trials}`, "Build fails at this many or fewer"],
+              most.map((k, before) => [before, k ?? "never"]).reverse(),
+            ),
+      )
+      .join("\n\n"),
   Action: () =>
     table(["Input", "Default", "Meaning"], reference.action.map((i) => [`\`${i.name}\``, i.default, i.about])),
   ExitCodes: () => table(["Exit code", "Meaning"], reference.cli.exit_codes),

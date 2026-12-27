@@ -4,8 +4,7 @@ nav: Trials
 about: Tell a real regression from a bad draw.
 order: 4
 ---
-import Grid from "../components/Grid.astro";
-import Least from "../components/Least.astro";
+import Falls from "../components/Falls.astro";
 
 Ask a model the same question twice and you can get two answers. With one run per case, one unlucky answer looks like a regression. Run each case several times and keel compares how often it passed.
 
@@ -15,15 +14,13 @@ keel run agent_suite.py --baseline agent_baseline.json --trials 10
 
 The baseline remembers the number of trials, and later runs use it.
 
-## How far a case must fall
-
-<Grid />
-
 ## How many trials
 
-<Least />
+More trials catch smaller falls.
 
-Three trials are too few. Even a fall from 3 of 3 to 0 of 3 could be luck, so nothing fails the build. Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
+<Falls />
+
+Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
 
 ## How often it is wrong
 

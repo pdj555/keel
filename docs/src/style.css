@@ -6,6 +6,7 @@
   color-scheme: light dark;
   --paper: light-dark(#fafafa, #111214);
   --field: light-dark(#eff0f1, #1b1d20);
+  --field-2: light-dark(#d5d8db, #33373d);
   --line: light-dark(#d9dbde, #33363b);
   --ink: light-dark(#191b1e, #f1f2f3);
   --muted: light-dark(#5d6167, #a0a4aa);
@@ -79,11 +80,13 @@ a:hover { text-decoration-thickness: 2px; }
 /* Pages */
 
 main { grid-column: 2; min-width: 0; }
-article, .next { padding-inline: var(--gutter); }
+article, footer { padding-inline: var(--gutter); }
 article:not(.home) { padding-top: 56px; max-width: calc(800px + 2 * var(--gutter)); }
 h1 { font-size: 40px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
 h2 { font-size: 25px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; margin-top: 60px; }
 h3 { font-size: 20px; line-height: 1.3; font-weight: 700; margin-top: 48px; }
+:is(h2, h3) > a { text-decoration: none; }
+:is(h2, h3) > a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 h1 + * { margin-top: 20px; }
 h2 + *, h3 + * { margin-top: 12px; }
 p, li { max-width: 68ch; text-wrap: pretty; }
@@ -92,8 +95,11 @@ article:not(.home) :is(ul, ol) { padding-left: 22px; }
 article li + li { margin-top: 6px; }
 article li::marker { color: var(--muted); }
 strong { font-weight: 700; }
-.next { margin: 72px 0 96px; }
-.next a { font-weight: 700; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin: 72px 0 96px; max-width: calc(800px + 2 * var(--gutter)); }
+footer p { margin: 0; }
+footer a { font-weight: 700; }
+footer .plain a { font-weight: 400; color: var(--muted); }
+footer .plain a:hover { color: var(--ink); }
 
 /* Code. What you type sits on paper. What keel gives back sits on the field. */
 
@@ -111,6 +117,22 @@ pre code { display: grid; min-width: max-content; padding-block: 14px; font-size
 .line.out.fail { margin-block: 2px; padding-block: 6px; background: var(--red); color: var(--on); font-weight: 600; }
 .line.out.fail span { color: inherit !important; }
 .line:not(.out) + .out.fail { margin-top: 12px; }
+.code { position: relative; margin-block: 20px; }
+.code pre { margin: 0; }
+.code .line:first-child { padding-right: 84px; }
+.copy { position: absolute; top: 1px; right: 1px; display: grid; font-size: 14px; line-height: 46px; text-align: center; }
+.copy > * { grid-area: 1 / 1; padding: 0 20px 0 14px; white-space: nowrap; }
+.copy button { font: inherit; color: var(--muted); background: var(--paper); border: 0; cursor: pointer; }
+.copy button:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.copy button:focus-visible { outline-offset: -4px; }
+.copy [role="status"] { pointer-events: none; }
+.copy [role="status"]:empty { display: contents; }
+.copy button:has(+ :not(:empty)) { color: transparent; opacity: 1; text-decoration: none; }
+@media (hover: hover) {
+  .copy button { opacity: 0; }
+  .code:hover button, .copy button:is(:focus-visible, :has(+ :not(:empty))) { opacity: 1; }
+}
+@media (scripting: none) { .copy { display: none; } }
 
 /* Tables */
 
@@ -134,16 +156,24 @@ tbody th { font-weight: 400; }
 .broke .now .bar { background: var(--red); }
 .broke :is(.now, .build) { color: var(--red-ink); font-weight: 700; }
 
-/* Which falls fail the build */
+/* Which falls fail the build. The square is the same size each time, and the cells get finer. */
 
-.grid table { width: auto; border-collapse: separate; border-spacing: 2px; margin-bottom: 16px; }
-.grid caption { text-align: left; padding-bottom: 12px; }
-.grid :is(th, td) { width: 34px; height: 34px; padding: 0; text-align: center; vertical-align: middle; font-size: 15px; font-weight: 400; color: var(--muted); border: 0; }
-.grid tr > :first-child { width: 72px; padding-right: 10px; text-align: right; }
-.grid thead tr:first-child th { text-align: left; }
-.grid tbody td { background: var(--field); }
-.grid td.fails { background: var(--red); }
-.grid td.same { box-shadow: inset 0 0 0 2px var(--ink); }
+.falls { margin-block: 28px 32px; }
+.falls ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding: 0 !important; list-style: none; }
+.falls li { margin: 0; }
+.falls svg { display: block; width: 100%; }
+.falls h3 { margin-top: 14px; font-size: 17px; }
+.falls li p { margin-top: 2px; font-size: 15px; line-height: 1.45; }
+.falls path { stroke: var(--paper); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.fails { --fill: var(--red); }
+.chance { --fill: var(--field-2); }
+.better { --fill: var(--field); }
+.same { --fill: var(--ink); }
+.falls rect { fill: var(--fill); }
+.falls figcaption { margin-top: 24px; }
+.falls figcaption p { margin-top: 8px; }
+.key { display: inline-flex; align-items: center; gap: 8px; margin-right: 20px; color: var(--ink); }
+.key::before { content: ""; width: 14px; height: 14px; background: var(--fill); }
 figcaption { color: var(--muted); font-size: 16px; max-width: 68ch; }
 
 /* Reference */
@@ -153,10 +183,17 @@ dl > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-ga
 dt { overflow-wrap: anywhere; }
 .raises::before { content: attr(aria-label); display: block; padding-block: 6px 2px; color: var(--muted); }
 .returns { margin-top: 12px; }
+.overview { margin-top: 28px; border-top: 1px solid var(--line); }
+.overview section { display: grid; grid-template-columns: 168px minmax(0, 1fr); padding-block: 12px; border-bottom: 1px solid var(--line); }
+.overview dl { margin: 0; }
+.overview dl > div { grid-template-columns: 218px minmax(0, 1fr); padding-block: 3px; }
+.overview :is(dd, .group) { color: var(--muted); }
+.overview .group { padding-top: 3px; }
+.overview :is(dl, .group) { font-size: 16px; }
 .entry { margin-top: 56px; }
 section > h2 + .entry { margin-top: 28px; }
 .entry > :is(h2, h3) { margin-top: 0; }
-.entry > pre, .member > pre { margin-block: 14px; }
+.entry > :is(pre, .code), .member > pre { margin-block: 14px; }
 :is(h3, h4) + pre { background: var(--field) !important; border-color: transparent; }
 .members { margin-top: 28px; padding-left: 22px; border-left: 2px solid var(--line); }
 .member + .member { margin-top: 32px; }
@@ -178,7 +215,7 @@ section > h2 + .entry { margin-top: 28px; }
 .above { align-self: end; padding-bottom: 20px; }
 .below { padding-top: 18px; color: var(--on); }
 .draft { position: absolute; inset: 0 var(--gutter) 0 auto; font-weight: 700; font-size: calc(var(--size) * .1497); line-height: 0; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.draft span { position: absolute; right: 0; bottom: calc((var(--mark) + 5) * 1%); color: color-mix(in srgb, var(--on) 50%, transparent); }
+.draft span { position: absolute; right: 0; bottom: calc((var(--mark) + 5.6) * 1%); color: color-mix(in srgb, var(--on) 50%, transparent); }
 .draft span:nth-child(-n+2) { color: color-mix(in srgb, var(--ink) 26%, transparent); }
 
 /* The figure under it */
@@ -187,7 +224,7 @@ section > h2 + .entry { margin-top: 28px; }
 .halves { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 480px); gap: 12px 56px; margin-top: 28px; }
 .halves table { margin: 0; table-layout: fixed; }
 .halves th:first-child { width: 28%; white-space: nowrap; }
-.halves th:nth-child(4) { width: 18%; }
+.halves thead td { width: 18%; }
 .halves :is(th, td) { height: 45px; padding-block: 0; vertical-align: middle; }
 .halves tfoot tr { border-top: 2px solid var(--ink); }
 .halves tfoot th { font-weight: 400; }
@@ -195,7 +232,7 @@ section > h2 + .entry { margin-top: 28px; }
 .halves tfoot td { --score: .5; }
 .halves tr:has(:checked) .if-fail, .halves tr:not(:has(:checked)) .if-pass { display: none; }
 .halves [data-before="1"]:not(:has(:checked)) .now { color: var(--red-ink); font-weight: 700; }
-.halves .flip, .halves th:nth-child(4) { text-align: right; }
+.halves .flip { text-align: right; }
 .verdict { align-self: end; }
 .verdict pre { margin: 0; min-height: 135px; border: 0; background: var(--field); }
 .verdict code { padding: 0; }
@@ -213,7 +250,8 @@ input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6
 .pages { list-style: none; margin-top: 48px; }
 .pages li { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; padding-block: 5px; max-width: none; margin: 0; }
 .pages a { font-weight: 700; justify-self: start; }
-.home > .astro-code { max-width: 800px; }
+.home > .code { max-width: 800px; }
+.home > .pages + p { margin-top: 32px; font-size: 17px; }
 
 /* Each pair of ticks picks one recorded run. */
 
@@ -275,13 +313,12 @@ input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6
   :is(.rules, .halves) :is(.now, th:nth-child(3)) { padding-left: calc(var(--bar) + 8px); }
   .halves { margin-top: 20px; }
   .halves th:first-child { width: 31%; }
-  .halves th:nth-child(4) { width: 14%; }
+  .halves thead td { width: 14%; }
   .line { padding-inline: 14px; }
   [data-title]::before { padding-inline: 14px; }
-  .grid table { width: 100%; table-layout: fixed; }
-  .grid :is(th, td) { width: auto; height: 24px; font-size: 13px; }
-  .grid tr > :first-child { width: 58px; padding-right: 6px; }
-  dl > div, .pages li { grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding-block: 8px; }
+  .falls ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
+  .overview section { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  :is(dl, .overview dl) > div, .pages li { grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding-block: 8px; }
   .members { padding-left: 14px; }
 }
 

@@ -99,171 +99,68 @@
    "says": []
   }
  ],
- "grid": [
-  [
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   true,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   true,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   true,
-   true,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   true,
-   true,
-   true,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   true,
-   true,
-   true,
-   true,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false,
-   false
-  ],
-  [
-   true,
-   true,
-   true,
-   true,
-   true,
-   true,
-   false,
-   false,
-   false,
-   false,
-   false
-  ]
- ],
- "least": [
+ "falls": [
   {
    "trials": 3,
-   "caught": null
+   "most": [
+    null,
+    null,
+    null,
+    null
+   ]
   },
   {
    "trials": 5,
-   "caught": 1
+   "most": [
+    null,
+    null,
+    null,
+    null,
+    0,
+    1
+   ]
   },
   {
    "trials": 10,
-   "caught": 5
+   "most": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    1,
+    2,
+    3,
+    5
+   ]
   },
   {
    "trials": 20,
-   "caught": 15
-  },
-  {
-   "trials": 30,
-   "caught": 24
+   "most": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    1,
+    1,
+    2,
+    3,
+    4,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    13,
+    15
+   ]
   }
  ],
  "cli": {
@@ -451,6 +348,7 @@
  "python": [
   {
    "title": "Run",
+   "id": "run",
    "entries": [
     {
      "name": "Suite",
@@ -528,6 +426,7 @@
   },
   {
    "title": "Inside a check",
+   "id": "inside-a-check",
    "entries": [
     {
      "name": "Result",
@@ -645,6 +544,7 @@
   },
   {
    "title": "Ready-made checks",
+   "id": "ready-made-checks",
    "entries": [
     {
      "name": "contains",
@@ -703,6 +603,7 @@
   },
   {
    "title": "Results",
+   "id": "results",
    "entries": [
     {
      "name": "Report",
@@ -845,6 +746,7 @@
   },
   {
    "title": "Compare two runs",
+   "id": "compare-two-runs",
    "entries": [
     {
      "name": "compare",
@@ -946,6 +848,7 @@
   },
   {
    "title": "Judges",
+   "id": "judges",
    "entries": [
     {
      "name": "llm_judge",
@@ -977,6 +880,7 @@
   },
   {
    "title": "Providers",
+   "id": "providers",
    "entries": [
     {
      "name": "providers.anthropic",

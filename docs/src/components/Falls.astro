@@ -1,0 +1,34 @@
+---
+// Which falls fail the build, for each number of trials. Every edge is a real comparison,
+// made by docs/reference.py. The sentence under each square says what its top row shows.
+import reference from "../reference.json";
+---
+<figure class="falls">
+  <ul>
+    {reference.falls.map(({ trials, most }) => {
+      const size = trials + 1;
+      const top = most[trials];
+      const cuts = Array.from({ length: trials }, (_, i) => `M${i + 1} 0V${size}M0 ${i + 1}H${size}`).join("");
+      return (
+        <li>
+          <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+            <rect class="better" width={size} height={size} />
+            {most.map((_, before) => <rect class="chance" y={trials - before} width={before} height="1" />)}
+            {most.map((k, before) => k !== null && <rect class="fails" y={trials - before} width={k + 1} height="1" />)}
+            {most.map((_, before) => <rect class="same" x={before} y={trials - before} width="1" height="1" />)}
+            <path d={cuts} />
+          </svg>
+          <h3>{trials} trials</h3>
+          <p>{top === null ? "Nothing fails the build. Any fall could be luck." : `A fall from ${trials} of ${trials} to ${top} fails the build.`}</p>
+        </li>
+      );
+    })}
+  </ul>
+  <figcaption>
+    <span class="key fails">Fails the build</span>
+    <span class="key chance">Could be luck</span>
+    <span class="key same">No change</span>
+    <span class="key better">Better</span>
+    <p>Up is passes in the baseline. Across is passes now. Measured in a suite of ten cases where the other nine always pass.</p>
+  </figcaption>
+</figure>

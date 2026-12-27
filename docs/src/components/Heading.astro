@@ -1,0 +1,5 @@
+---
+// A section heading that links to itself, so a section can be shared.
+const { id } = Astro.props;
+---
+<h2 id={id}><a href={`#${id}`}><slot /></a></h2>

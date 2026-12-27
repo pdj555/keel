@@ -1,6 +1,8 @@
 ---
 import { Code } from "astro:components";
+import { blocks } from "../blocks.ts";
 import reference from "../reference.json";
+import Heading from "./Heading.astro";
 import Text from "./Text.astro";
 
 type About = Record<string, string>;
@@ -8,19 +10,32 @@ type Entry = {
   name: string; id?: string; signature: string; text: string[];
   about?: About; raises?: About; returns?: string; example?: string; members?: Entry[];
 };
-const sections = reference.python as { title: string; entries: Entry[] }[];
-const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const sections = reference.python as { title: string; id: string; entries: Entry[] }[];
+// The first sentence is what the overview shows.
+const brief = (e: Entry) => e.text[0].match(/^.*?\.(?= [A-Z]|$)/)?.[0] ?? e.text[0];
 const lists = (e: Entry) => [
   { label: e.members ? "Fields" : "Parameters", items: e.about },
   { label: "Raises", items: e.raises },
 ];
 ---
+<div class="overview">
+  {sections.map((section) => (
+    <section>
+      <p class="group">{section.title}</p>
+      <dl>
+        {section.entries.map((entry) => (
+          <div><dt><a href={`#${entry.id}`}><code>{entry.name}</code></a></dt><dd><Text text={brief(entry)} /></dd></div>
+        ))}
+      </dl>
+    </section>
+  ))}
+</div>
 {sections.map((section) => (
   <section>
-    <h2 id={slug(section.title)}>{section.title}</h2>
+    <Heading id={section.id}>{section.title}</Heading>
     {section.entries.map((entry) => (
       <section class="entry">
-        <h3 id={entry.id}>{entry.name}</h3>
+        <h3 id={entry.id}><a href={`#${entry.id}`}>{entry.name}</a></h3>
         <Code code={entry.signature} lang="python" theme="css-variables" />
         {entry.text.map((text) => <p><Text text={text} /></p>)}
         {lists(entry).map(({ label, items }) => items && (
@@ -31,7 +46,7 @@ const lists = (e: Entry) => [
           </dl>
         ))}
         {entry.returns && <p class="returns">Returns <Text text={entry.returns[0].toLowerCase() + entry.returns.slice(1)} /></p>}
-        {entry.example && <Code code={entry.example} lang="python" theme="css-variables" />}
+        {entry.example && <Code code={entry.example} lang="python" theme="css-variables" transformers={[blocks]} />}
         {entry.members && entry.members.length > 0 && (
           <div class="members">
             {entry.members.map((member) => (

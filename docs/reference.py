@@ -3,7 +3,7 @@
     python docs/reference.py
 
 The Python and command-line pages, the comparison on the home page, the rules on
-the baselines page and the grid on the trials page are all built from this file.
+the baselines page and the squares on the trials page are all built from this file.
 Each verdict in it is keel's own output. tests/test_docs.py fails when it is stale.
 """
 
@@ -114,7 +114,10 @@ def python() -> list[dict]:
     missing = set(keel.__all__) - listed - {"__version__"}
     if missing:
         raise SystemExit(f"add {sorted(missing)} to SECTIONS")
-    return [{"title": title, "entries": [_entry(n) for n in names]} for title, names in SECTIONS]
+    return [
+        {"title": title, "id": title.lower().replace(" ", "-"), "entries": [_entry(n) for n in names]}
+        for title, names in SECTIONS
+    ]
 
 
 # ---- command line ---------------------------------------------------------
@@ -226,26 +229,22 @@ def _counts(passes: list[int], n: int) -> dict:
     return {"score": sum(passes) / n / len(passes), "by_check": {}, "cases": rows}
 
 
-def grid(n: int = 10) -> list[list[bool]]:
-    """fails[b][a]: does falling from b to a passes out of n fail the build?
+def falls(trials: tuple[int, ...] = (3, 5, 10, 20)) -> list[dict]:
+    """The trials page: for each baseline count, the most passes that still fail the build.
 
-    The case sits in a suite with nine others that always pass.
+    The case sits in a suite with nine others that always pass. None means no fall is enough.
     """
-    rest = [n] * 9
-    return [
-        [not keel.compare(_counts([b, *rest], n), _counts([a, *rest], n)).ok for a in range(n + 1)]
-        for b in range(n + 1)
-    ]
-
-
-def least(trials: tuple[int, ...] = (3, 5, 10, 20, 30)) -> list[dict]:
-    """For a case that always passed, the most passes that still fail the build."""
-    rows = []
+    squares = []
     for n in trials:
         rest = [n] * 9
-        caught = [a for a in range(n) if not keel.compare(_counts([n, *rest], n), _counts([a, *rest], n)).ok]
-        rows.append({"trials": n, "caught": max(caught, default=None)})
-    return rows
+        fails = [
+            [a for a in range(n + 1) if not keel.compare(_counts([b, *rest], n), _counts([a, *rest], n)).ok]
+            for b in range(n + 1)
+        ]
+        # Every smaller count fails too, so the largest one says it all.
+        assert all(row == list(range(len(row))) for row in fails)  # noqa: S101
+        squares.append({"trials": n, "most": [max(row, default=None) for row in fails]})
+    return squares
 
 
 def build() -> str:
@@ -254,8 +253,7 @@ def build() -> str:
         "starter": STARTER,
         "halves": halves(),
         "rules": rules(),
-        "grid": grid(),
-        "least": least(),
+        "falls": falls(),
         "cli": command_line(),
         "action": action(),
         "python": python(),

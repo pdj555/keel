@@ -17,6 +17,7 @@ for (const [path, html] of Object.entries(pages)) {
     if (/^https?:/.test(href)) continue;
     const [to, id] = href.split("#");
     const target = to || path;
+    if (files.includes(target.slice(1))) continue;
     if (!pages[target]) problems.push(`${path}: no page for ${href}`);
     else if (id && !ids[target].includes(id)) problems.push(`${path}: no anchor for ${href}`);
   }

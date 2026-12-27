@@ -1,11 +1,12 @@
 ---
 import { Code } from "astro:components";
 import reference from "../reference.json";
+import Heading from "./Heading.astro";
 import Text from "./Text.astro";
 ---
 {reference.cli.commands.map((command) => (
   <section class="entry">
-    <h2 id={command.name}>keel {command.name}</h2>
+    <Heading id={command.name}>keel {command.name}</Heading>
     <p>{command.about}</p>
     <Code code={command.usage} lang="bash" theme="css-variables" />
     {command.options.length > 0 && (
@@ -13,7 +14,7 @@ import Text from "./Text.astro";
         {command.options.map((option) => (
           <div>
             <dt id={`${command.name}-${option.flag.split(" ")[0].replace(/^-+/, "")}`}><code>{option.flag}</code></dt>
-            <dd><Text text={option.help[0].toUpperCase() + option.help.slice(1) + "."} /></dd>
+            <dd><Text text={option.help[0].toUpperCase() + option.help.slice(1).replace("default: ", "default:\u00a0") + "."} /></dd>
           </div>
         ))}
       </dl>

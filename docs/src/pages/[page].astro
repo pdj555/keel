@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
+import Heading from "../components/Heading.astro";
 import Page from "../layouts/Page.astro";
 import reference from "../reference.json";
 
@@ -11,14 +12,17 @@ const { page, next } = Astro.props;
 const { Content, headings } = await render(page);
 const generated: Record<string, { id: string; text: string }[]> = {
   cli: reference.cli.commands.map((c) => ({ id: c.name, text: `keel ${c.name}` })),
-  python: reference.python.flatMap((s) => s.entries.map((e) => ({ id: e.id, text: e.name }))),
+  python: reference.python.map((s) => ({ id: s.id, text: s.title })),
 };
 const written = headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, text: h.text }));
 ---
 <Page title={page.data.title} about={page.data.about} path={`/${page.id}`} sections={[...(generated[page.id] ?? []), ...written]}>
   <article>
     <h1>{page.data.title}</h1>
-    <Content />
+    <Content components={{ h2: Heading }} />
   </article>
-  {next && <p class="next">Next: <a href={`/${next.id}`}>{next.data.title}</a></p>}
+  <footer>
+    {next && <p>Next: <a href={`/${next.id}`}>{next.data.title}</a></p>}
+    <p class="plain"><a href={`/${page.id}.md`}>This page as Markdown</a></p>
+  </footer>
 </Page>
