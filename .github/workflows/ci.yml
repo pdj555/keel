@@ -125,6 +125,7 @@ jobs:
         with:
           suite: suite.py
           baseline: baseline.json
+          timeout: 30
           working-directory: consumer
       - name: Assert status and caller files
         if: always()

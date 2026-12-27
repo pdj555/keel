@@ -5,9 +5,31 @@ All notable changes to keel are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+- `keel init` writes a starter suite.
+- `keel diff before.json after.json` compares two saved runs without calling the agent.
+- `keel run --case NAME` runs one case and prints the agent's answer.
+- `keel run --save FILE` keeps a run, with or without a baseline.
+- `keel run --json` and `keel diff --json`. Only the result goes to stdout; anything your suite prints goes to stderr.
+- `keel run --require-baseline` fails when the baseline does not exist. Without it, a mistyped path creates a new baseline and passes.
+- `Diff.to_dict()`.
+- `timeout` on the GitHub Action.
+
+### Changed
+- `keel run` names each failed case and check. It used to print only the count.
+- `--trials` defaults to what the baseline used, in the CLI and the Action.
+- A trial count that does not match the baseline stops the run before the agent is called, not after.
+
+### Fixed
+- Exit 1 now always means a regression. A suite that raised, an unreadable baseline or mismatched trials also exited 1; they exit 2.
+- An agent or check that calls `sys.exit(0)` fails its case. It used to end the run with exit 0, which passed the gate.
+- A suite can import modules beside it and in the current directory. The `keel` command could import neither.
+
 ## [0.3.0] - 2026-12-16
 
-First release on PyPI: `pip install keel-evals`.
+The PyPI upload failed, so this version installs from its tag.
 
 ### Added
 - `trials`: run each case several times and compare pass counts with exact
