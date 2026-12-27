@@ -161,6 +161,17 @@ def test_every_public_name_and_argument_is_documented(tmp_path, monkeypatch, no_
     assert checked >= 15  # the results beside the examples were compared, not skipped
 
 
+def test_rates_run_from_the_one_file_the_docs_link_to(tmp_path):
+    # Readers open rates.py on GitHub and run it with only keel installed.
+    (tmp_path / "rates.py").write_bytes((ROOT / "docs" / "rates.py").read_bytes())
+    script = "import sys, rates; assert 'pytest' not in sys.modules"
+    script += "; print([rates.failures('nothing changed', t, range(100)) for t in (1, 10)])"
+    code, out = shell(f'python -c "{script}"', tmp_path)
+    assert code == 0, out
+    one, ten = json.loads(out)
+    assert one > 70 and ten <= 5
+
+
 def test_the_action_is_shown_at_this_version():
     found = []
     for file in [ROOT / "README.md", *PAGES]:
