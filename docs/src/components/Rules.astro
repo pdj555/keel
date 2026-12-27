@@ -1,0 +1,23 @@
+---
+import reference from "../reference.json";
+
+const show = (value: number | string | null) =>
+  value === null ? "crash" : typeof value === "string" ? "none" : value.toFixed(2);
+const width = (value: number | string | null) => (typeof value === "number" ? value : 0);
+---
+{/* The roles keep this a table for screen readers when a phone lays its rows out as grids. */}
+<table class="rules" role="table">
+  <thead role="rowgroup">
+    <tr role="row"><th role="columnheader" scope="col">What changed</th><th role="columnheader" scope="col">Baseline</th><th role="columnheader" scope="col">Now</th><th role="columnheader" scope="col">Build</th></tr>
+  </thead>
+  <tbody role="rowgroup">
+    {reference.rules.map((r) => (
+      <tr role="row" class:list={{ broke: !r.ok }}>
+        <th role="rowheader" scope="row">{r.what}{r.says.map((line) => <><br /><code>{line}</code></>)}</th>
+        <td role="cell" class="before" style={`--score:${width(r.before)}`}><i class="bar" aria-hidden="true"></i><span class="word">{show(r.before)}</span></td>
+        <td role="cell" class="now" style={`--score:${width(r.now)}`}><i class="bar" aria-hidden="true"></i><span class="word">{show(r.now)}</span></td>
+        <td role="cell" class="build">{r.ok ? "passes" : "fails"}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>

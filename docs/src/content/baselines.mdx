@@ -1,0 +1,78 @@
+---
+title: What fails the build
+nav: Baselines
+about: How a run is compared to the baseline, and when to replace it.
+order: 3
+---
+import Rules from "../components/Rules.astro";
+
+A baseline is a saved run of a version you trust. keel compares each case and each check to it, so one case getting better never hides another getting worse.
+
+<Rules />
+
+Under each change that fails the build is the line keel prints. Change 0.05 with `--threshold`. If you run each case more than once, keel compares [pass counts](/docs/trials) instead of scores.
+
+A case that already failed can keep failing. You can gate an agent that is only right most of the time.
+
+A case you add is not compared until you update the baseline. It still counts toward the overall score. If that drops by more than 0.05 and no case explains it, the build fails.
+
+## Update it
+
+When a change is intended, replace the baseline and commit it with the code.
+
+```bash
+keel run --update-baseline
+```
+
+keel looks for the baseline beside the suite. `tests/support_suite.py` is compared to `tests/support_baseline.json`. To keep it somewhere else, name it with `--baseline`.
+
+## Compare any two runs
+
+Save a run on each version with `keel run --save`, then compare the files. The agent is not called again.
+
+{/* run: keel init && keel run --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run --save after.json */}
+
+```console
+$ keel diff before.json after.json
+FAIL: 1 regression
+  reset: on_topic broke
+```
+
+## What is in the file
+
+Labels, pass counts and scores. Inputs and answers are never saved, so the file is safe to commit.
+
+{/* run: python -c "import json; run = json.load(open('after.json')); run['cases'] = run['cases'][:1]; json.dump(run, open('one.json', 'w'), indent=2); print(open('one.json').read())" */}
+
+```console
+$ cat one.json
+{
+  "suite": "my-agent",
+  "pass_rate": 0.5,
+  "score": 0.5,
+  "n": 2,
+  "crashes": 0,
+  "by_check": {
+    "on_topic": {
+      "pass_rate": 0.5,
+      "score": 0.5
+    }
+  },
+  "cases": [
+    {
+      "label": "reset",
+      "passed": false,
+      "score": 0.0,
+      "outcomes": [
+        {
+          "name": "on_topic",
+          "passed": false,
+          "score": 0.0
+        }
+      ]
+    }
+  ]
+}
+```
+
+With more than one trial, each case and check also has `trials` and `passes`. A case that crashed has `crashes`.

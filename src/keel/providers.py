@@ -3,7 +3,7 @@
 keel's core stays dependency-free. These adapters import the official SDK only
 when you build one, so `import keel` never needs them:
 
-    pip install "keel-evals[all] @ git+https://github.com/pdj555/keel"
+    pip install "keel-evals[all]"
 
     judge = keel.llm_judge(keel.providers.anthropic(), rubric="correct and specific")
     judge = keel.llm_judge(keel.providers.xai(), rubric="correct and specific")
@@ -49,12 +49,15 @@ def anthropic(
     fallbacks: bool = True,
     client: Any = None,
 ) -> Model:
-    """Claude via the Messages API.
+    """Claude. Reads `ANTHROPIC_API_KEY`.
 
-    Grading a single answer rarely needs deep reasoning, so effort defaults to
-    `low`; pass `effort=None` for the model default. With `fallbacks=True` a
-    request declined by a safety classifier is re-run server-side on the model
-    Anthropic routes that category to, instead of failing the check.
+    Args:
+        model: Model ID. Pin it in CI.
+        effort: How hard the model thinks. None uses the model's default.
+        max_tokens: Longest reply.
+        fallbacks: Let Anthropic rerun a declined request on another model
+            instead of failing the check.
+        client: Your own `anthropic.Anthropic` client.
     """
     if client is None:
         client = _require("anthropic", "anthropic").Anthropic()
@@ -108,13 +111,25 @@ def _openai_client(api_key: str | None, base_url: str | None) -> Any:
 
 
 def openai(model: str = "gpt-6-luna", *, max_output_tokens: int = 4000, client: Any = None) -> Model:
-    """OpenAI via the Responses API. Reads OPENAI_API_KEY."""
+    """OpenAI. Reads `OPENAI_API_KEY`.
+
+    Args:
+        model: Model ID. Pin it in CI.
+        max_output_tokens: Longest reply.
+        client: Your own `openai.OpenAI` client.
+    """
     client = client or _openai_client(None, None)
     return _responses(model, client, max_output_tokens, {})
 
 
 def xai(model: str = "grok-4.7", *, max_output_tokens: int = 4000, client: Any = None) -> Model:
-    """xAI Grok via its OpenAI-compatible Responses API. Reads XAI_API_KEY."""
+    """Grok, from xAI. Reads `XAI_API_KEY`.
+
+    Args:
+        model: Model ID. Pin it in CI.
+        max_output_tokens: Longest reply.
+        client: Your own `openai.OpenAI` client.
+    """
     client = client or _openai_client(os.environ.get("XAI_API_KEY"), XAI_BASE_URL)
     return _responses(model, client, max_output_tokens, {})
 
@@ -122,22 +137,30 @@ def xai(model: str = "grok-4.7", *, max_output_tokens: int = 4000, client: Any =
 def openrouter(
     model: str = "~x-ai/grok-latest", *, max_output_tokens: int = 4000, client: Any = None
 ) -> Model:
-    """Any OpenRouter model (`provider/model`). Reads OPENROUTER_API_KEY.
+    """Any model on OpenRouter, as `provider/model`. Reads `OPENROUTER_API_KEY`.
 
-    Pin a concrete slug in CI: a `~...-latest` alias moves when the provider
-    ships, which changes your judge and can move scores without a code change.
+    The default is an alias that moves when the provider ships a new model, which
+    can move your scores.
+
+    Args:
+        model: Model ID. Pin it in CI.
+        max_output_tokens: Longest reply.
+        client: Your own `openai.OpenAI` client.
     """
     client = client or _openai_client(os.environ.get("OPENROUTER_API_KEY"), OPENROUTER_BASE_URL)
     return _responses(model, client, max_output_tokens, {})
 
 
 def panel(*models: Model) -> Model:
-    """Ask several judges and return the median score text.
+    """Ask several models and use the median score.
 
-    One model's quirks stop deciding pass/fail. Each member's answer is parsed
-    with `keel.parse_score` (a reply without a readable 0..1 score counts as 0.0, as in
-    `llm_judge`). Members that raise are dropped; the call raises only if every
-    member raised.
+    A reply without a readable score counts as 0. A model that raises is left
+    out, and the panel raises only if every model did.
+
+    Example:
+        from keel.providers import anthropic, openai, panel
+
+        judge = keel.llm_judge(panel(anthropic(), openai()), rubric="Correct and specific.")
     """
     if not models:
         raise ValueError("panel() needs at least one model")

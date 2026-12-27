@@ -13,6 +13,17 @@ ruff check src tests examples && ruff format --check src tests examples
 pyright src
 ```
 
+## Docs
+
+The site is in `docs/`. The Python and command-line pages are built from the code, so change a docstring or an option's help text, then run:
+
+```bash
+python docs/reference.py
+cd docs && pnpm install && pnpm dev
+```
+
+`tests/test_docs.py` runs every example on the site and fails when a page no longer matches the code.
+
 ## Principles
 
 - The core stays standard-library only. Integrations (model clients, embeddings)

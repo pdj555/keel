@@ -12,3 +12,6 @@ build/
 .mypy_cache/
 .ruff_cache/
 htmlcov/
+node_modules/
+.astro/
+.vercel/

@@ -111,6 +111,8 @@ def test_run_names_what_failed(folder, capsys):
     assert capsys.readouterr().out.splitlines() == [
         "support: 1 of 2 cases pass (score 0.50)",
         "  cancel: on_topic failed",
+        "    answer: Ask support.",
+        "next: save this run as the baseline with --update-baseline",
     ]
 
 
@@ -124,7 +126,9 @@ def test_run_names_crashes_details_and_trials(folder, capsys):
     out = capsys.readouterr().out.splitlines()
     assert "  cancel: short failed 2/2 trials; too long" in out
     assert "  cancel: short failed: too long" in out
-    assert "  reset: on_topic failed: crashed: OSError: down" in out
+    assert "  reset: on_topic failed 2/2 trials; crashed: OSError: down" in out
+    assert out.count("  reset: crashed: OSError: down") == 1  # once, not once per check
+    assert "  reset: on_topic failed: crashed: OSError: down" not in out
 
 
 def test_a_suite_can_import_the_agent_beside_it_and_in_the_current_directory(folder):
@@ -139,7 +143,7 @@ def test_a_suite_can_import_the_agent_beside_it_and_in_the_current_directory(fol
     env["PYTHONPATH"] = os.path.join(os.path.dirname(__file__), "..", "src")
     code = "import sys; sys.path.pop(0); from keel.cli import main; sys.exit(main(['run', 'evals/suite.py']))"
     done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
-    assert (done.returncode, done.stdout) == (0, "support: 2 of 2 cases pass (score 1.00)\n"), done.stderr
+    assert done.returncode == 0 and "support: 2 of 2 cases pass" in done.stdout, done.stderr
 
 
 @pytest.mark.parametrize(
@@ -185,7 +189,7 @@ def test_trials_follow_the_baseline_and_a_mismatch_stops_before_the_agent_runs(f
     assert "2 cases x 3 trials" in capsys.readouterr().out
     assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "5"]) == 2
     out, err = capsys.readouterr()
-    assert out == "" and "baseline ran 3 trial(s) per case, this run 5" in err
+    assert out == "" and "base.json was saved with --trials 3, not 5" in err
     assert main(["run", "suite.py", "--baseline", "base.json", "--update-baseline"]) == 0
     assert json.loads((folder / "base.json").read_text())["cases"][0]["trials"] == 3
     assert main(["run", "suite.py", "--baseline", "base.json", "--update-baseline", "--trials", "1"]) == 0
@@ -198,11 +202,94 @@ def test_require_baseline_refuses_to_create_one(folder, capsys):
     assert not (folder / "typo.json").exists()
 
 
-def test_baseline_flags_need_a_baseline(folder):
-    for argv in (["--require-baseline"], ["--update-baseline"], ["--baseline", "b.json", "--case", "reset"]):
+def test_the_baseline_beside_the_suite_is_used_but_never_created_by_surprise(folder, capsys):
+    (folder / "evals").mkdir()
+    suite, baseline = folder / "evals" / "agent_suite.py", folder / "evals" / "agent_baseline.json"
+    suite.write_text(SUITE)
+    assert main(["run", "evals/agent_suite.py", "--require-baseline"]) == 2
+    assert "no baseline at evals/agent_baseline.json" in capsys.readouterr().err.replace(os.sep, "/")
+    assert main(["run", "evals/agent_suite.py"]) == 0
+    assert not baseline.exists()
+    assert main(["run", "evals/agent_suite.py", "--update-baseline"]) == 0
+    assert baseline.exists()
+    suite.write_text(BROKEN)
+    assert main(["run", "evals/agent_suite.py"]) == 1
+    assert main(["run", "evals/agent_suite.py", "--case", "cancel"]) == 0  # one case is not compared
+    assert main(["run", "evals/agent_suite.py", "--update-baseline"]) == 0
+    assert main(["run", "evals/agent_suite.py"]) == 0
+
+
+def test_the_short_commands_run_agent_suite_here(folder, capsys):
+    assert main(["run"]) == 2
+    assert "Write one with `keel init`" in capsys.readouterr().err
+    for argv, code in ((["init"], 0), (["run", "--update-baseline"], 0), (["run"], 0)):
+        assert main(argv) == code
+    assert (folder / "agent_baseline.json").exists()
+
+
+def test_case_cannot_be_used_with_a_baseline_flag(folder):
+    for argv in (["--require-baseline"], ["--update-baseline"], ["--baseline", "b.json"]):
         with pytest.raises(SystemExit) as stop:
-            main(["run", "suite.py", *argv])
+            main(["run", "suite.py", "--case", "reset", *argv])
         assert stop.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("argv", "says"),
+    [
+        (["rnu"], "keel: no command rnu. Did you mean run?"),
+        (["run", "--trails", "3"], "keel run: no option --trails. Did you mean --trials?"),
+        (["run", "--trails=3"], "keel run: no option --trails. Did you mean --trials?"),
+        (["run", "--zzz"], "keel run: no option --zzz\nsee `keel run --help`"),
+        (["run", "a.py", "b.py"], "keel run: unexpected argument b.py"),
+        (["run", "--trials", "0"], "--trials: must be a whole number above 0, not '0'"),
+    ],
+)
+def test_a_mistyped_command_says_what_was_meant(argv, says, capsys):
+    with pytest.raises(SystemExit) as stop:
+        main(argv)
+    assert stop.value.code == 2
+    err = capsys.readouterr().err
+    assert says in err and "usage:" not in err
+
+
+def test_an_answer_cannot_control_the_terminal(folder, capsys):
+    (folder / "rude.py").write_text(BROKEN.replace("Ask support.", "\\x1b[2J\\x07hi\\n" + "long " * 60))
+    main(["run", "rude.py"])
+    main(["run", "rude.py", "--case", "cancel"])
+    out = capsys.readouterr().out
+    assert "\x1b" not in out and "\x07" not in out
+    line = next(line for line in out.splitlines() if "answer: " in line)
+    assert line.endswith("...") and len(line) < 180
+
+
+def test_a_terminal_gets_color_and_a_count_and_a_pipe_does_not(folder, capsys, monkeypatch):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm")
+    monkeypatch.setenv("WT_SESSION", "1")
+    (folder / "slow.py").write_text(
+        "import time\n" + SUITE.replace("    return {", "    time.sleep(0.25)\n    return {")
+    )
+    assert main(["run", "slow.py", "--update-baseline"]) == 0
+    out, err = capsys.readouterr()
+    assert err == "" and "\x1b" not in out
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True, raising=False)
+    assert main(["run", "slow.py"]) == 0
+    out, err = capsys.readouterr()
+    assert "\x1b[1;32mOK: no regressions\x1b[0m" in out
+    assert "1 of 2" in err and err.endswith("\r\x1b[K")
+    monkeypatch.setenv("NO_COLOR", "1")
+    main(["run", "slow.py"])
+    assert "\x1b" not in capsys.readouterr().out
+
+
+def test_stopping_a_run_is_not_a_regression(folder, capsys):
+    (folder / "stop.py").write_text(
+        SUITE.replace("    return {", "    raise KeyboardInterrupt\n    return {")
+    )
+    assert main(["run", "stop.py"]) == 130
+    assert capsys.readouterr().err == "keel: stopped\n"
 
 
 def test_case_runs_one_case_and_shows_the_answer(folder, capsys):
@@ -233,9 +320,8 @@ def test_save_and_diff_compare_two_runs_without_the_agent(folder, capsys):
     capsys.readouterr()
     assert main(["diff", "runs/before.json", "runs/after.json"]) == 1
     assert capsys.readouterr().out.splitlines() == [
-        "FAIL: 2 regressions",
+        "FAIL: 1 regression",
         "  cancel: on_topic broke",
-        "  overall score: 1.00 -> 0.50",
     ]
     assert main(["diff", "runs/after.json", "runs/before.json"]) == 0
     assert main(["diff", "runs/before.json", "missing.json"]) == 2
@@ -255,7 +341,9 @@ def test_json_is_the_only_thing_on_stdout(folder, capsys):
     facts = json.loads(out)
     assert facts["ok"] is False
     assert facts["diff"]["regressions"][0] == "cancel: on_topic broke"
-    assert facts["failures"] == [{"case": "cancel", "check": "on_topic", "detail": ""}]
+    assert facts["failures"] == [
+        {"case": "cancel", "check": "on_topic", "detail": "", "answer": "Ask support."}
+    ]
     assert facts["run"]["pass_rate"] == 0.5
     assert "loading" in err and "reset" in err
     assert main(["run", "noisy.py", "--json"]) == 0
@@ -277,7 +365,7 @@ def test_init_writes_a_suite_that_runs_and_never_overwrites(folder, capsys):
     assert main(["init"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "created agent_suite.py",
-        "next: keel run agent_suite.py --baseline agent_baseline.json",
+        "next: keel run --update-baseline",
     ]
     assert main(["run", "agent_suite.py", "--baseline", "agent_baseline.json"]) == 0
     assert "2 of 2 cases pass" in capsys.readouterr().out

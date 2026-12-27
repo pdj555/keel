@@ -1,0 +1,4 @@
+# svgo 4.1.0 asks for versions with known flaws. Remove these once svgo asks for fixed ones.
+overrides:
+  svgo>css-select: 7.0.0
+  svgo>css-what: 8.1.0

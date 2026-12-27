@@ -1,0 +1,65 @@
+---
+import { Code } from "astro:components";
+import { blocks } from "../blocks.ts";
+import reference from "../reference.json";
+import Heading from "./Heading.astro";
+import Raises from "./Raises.astro";
+import Signature from "./Signature.astro";
+import Text from "./Text.astro";
+
+type About = Record<string, string>;
+type Entry = {
+  name: string; id?: string; signature: string; text: string[];
+  about?: About; raises?: About; returns?: string; example?: string; members?: Entry[];
+};
+const sections = reference.python as { title: string; id: string; about: string; entries: Entry[] }[];
+// The first sentence is what the overview shows.
+const brief = (e: Entry) => e.text[0].match(/^.*?\.(?= [A-Z]|$)/)?.[0] ?? e.text[0];
+---
+<div class="overview">
+  {sections.map((section) => (
+    <section>
+      <p class="group">{section.title}</p>
+      <dl>
+        {section.entries.map((entry) => (
+          <div><dt><a href={`#${entry.id}`}><code>{entry.name}</code></a></dt><dd><Text text={brief(entry)} plain /></dd></div>
+        ))}
+      </dl>
+    </section>
+  ))}
+</div>
+{sections.map((section) => (
+  <section>
+    <Heading id={section.id}>{section.title}</Heading>
+    {section.about && <p><Text text={section.about} /></p>}
+    {section.entries.map((entry) => (
+      <section class="entry">
+        <section class="item" id={entry.id}>
+          <div class="about">
+            <h3><a href={`#${entry.id}`}>{entry.name}</a></h3>
+            {entry.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
+          </div>
+          <div class="call">
+            <Signature text={entry.signature} about={entry.about} within={entry.name} />
+            <Raises items={entry.raises} within={entry.name} />
+            {entry.returns && <p class="returns">Returns <Text text={entry.returns[0].toLowerCase() + entry.returns.slice(1)} within={entry.name} /></p>}
+            {entry.example && <Code code={entry.example} lang="python" theme="css-variables" transformers={[blocks]} />}
+          </div>
+        </section>
+        {(entry.members ?? []).map((member) => (
+          <section class="item member" id={`${entry.id}-${member.name}`}>
+            <div class="about">
+              <h4><a href={`#${entry.id}-${member.name}`}><i>{entry.name}</i>.{member.name}</a></h4>
+              {member.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
+            </div>
+            <div class="call">
+              <Signature text={member.signature} about={member.about} within={entry.name} />
+              <Raises items={member.raises} within={entry.name} />
+              {member.example && <Code code={member.example} lang="python" theme="css-variables" transformers={[blocks]} />}
+            </div>
+          </section>
+        ))}
+      </section>
+    ))}
+  </section>
+))}

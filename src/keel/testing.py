@@ -43,14 +43,31 @@ def assert_no_regression(
     timeout: float | None = None,
     update: bool | None = None,
 ) -> Report:
-    """Run `suite` over `cases`/`agent` and assert nothing regressed vs `baseline`.
+    """Fail a test if the agent regressed. Works in pytest or any test runner.
 
-    If the baseline file is missing (first run), or `update` is true, or the env
-    var KEEL_UPDATE_BASELINE is set, the current run is written as the new baseline
-    and the check passes. Otherwise the run is compared and an AssertionError is
-    raised on regression, carrying the diff. With `trials` > 1 each case runs
-    that many times and is compared on pass counts at family-wise `alpha`.
-    `concurrency` and `timeout` pass through to `Suite.evaluate`.
+    If the baseline file does not exist, this run is saved as the baseline and
+    the test passes. Commit that file.
+
+    Args:
+        suite: The suite to run.
+        cases: The cases to run.
+        agent: The agent under test.
+        baseline: Path of the baseline file.
+        threshold: With one run per case, the score drop that counts as a
+            regression.
+        trials: Runs per case.
+        alpha: With trials, the most often an unchanged agent may fail the gate.
+        concurrency: Agent calls at once.
+        timeout: Seconds before a call counts as a crash.
+        update: Replace the baseline with this run. Defaults to whether
+            `KEEL_UPDATE_BASELINE` is set.
+
+    Raises:
+        AssertionError: Something regressed. The message says what.
+
+    Example:
+        def test_agent_did_not_regress():
+            keel.assert_no_regression(suite, cases, agent, "agent_baseline.json", trials=10)
     """
     if update is None:
         update = os.environ.get("KEEL_UPDATE_BASELINE", "") not in ("", "0", "false", "False")

@@ -55,9 +55,16 @@ def run(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(facts, indent=2))
     else:
-        before, after = facts["baseline"]["pass_rate"], facts["current"]["pass_rate"]
-        print(f"Pass rate: {before:.0%} before, {after:.0%} after")
+        before, after = facts["baseline"], facts["current"]
+        print("Two versions of a scripted agent, run on the same two cases.\n")
+        print(f"  {'':16}before  after")
+        for was, now in zip(before["cases"], after["cases"], strict=True):
+            words = ["passes" if case["passed"] else "fails" for case in (was, now)]
+            print(f"  {was['label']:16}{words[0]:8}{words[1]}")
+        print(f"  {'pass rate':16}{before['pass_rate']:<8.0%}{after['pass_rate']:.0%}")
+        print("\nThe average did not move. keel compares each case:\n")
         print(facts["summary"])
+        print("next: try it on your agent with `keel init`")
     return 0 if facts["gate_ok"] else 1
 
 

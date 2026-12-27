@@ -71,14 +71,41 @@ def _normalize(name: str, weight: float, raw: Any) -> CheckOutcome:
 
 
 class Suite:
-    """A named collection of checks you run against an agent."""
+    """A named set of checks to run against an agent.
+
+    Example:
+        suite = keel.Suite("support-agent")
+
+        @suite.check
+        def on_topic(case, result):
+            return keel.contains(result.text, case.expected)
+
+        report = suite.evaluate(cases, agent)
+        print(report.summary())
+    """
 
     def __init__(self, name: str) -> None:
         self.name = name
         self.checks: list[_Check] = []
+        self._on_run: Callable[[], None] | None = None  # the CLI counts finished runs with this
 
     def check(self, fn: CheckFn | None = None, *, name: str | None = None, weight: float = 1.0):
-        """Register a check. Use as @suite.check or @suite.check(weight=2)."""
+        """Add a check. Use it as `@suite.check` or `@suite.check(name=..., weight=...)`.
+
+        A check takes `(case, result)`. It returns a bool, a score from 0 to 1
+        that passes at 0.5, a `(passed, detail)` pair, or a `CheckOutcome`. A
+        check that raises, or returns NaN, fails.
+
+        Args:
+            fn: The check function.
+            name: Name in reports. Defaults to the function's name.
+            weight: How much it counts toward the case's score.
+
+        Example:
+            @suite.check(name="no_brush_off", weight=2)
+            def helpful(case, result):
+                return keel.not_contains(result.text, ["contact support", "not sure"])
+        """
 
         def wrap(f: CheckFn) -> CheckFn:
             self.checks.append(_Check(name or f.__name__, f, weight))
@@ -95,14 +122,25 @@ class Suite:
         concurrency: int = 1,
         timeout: float | None = None,
     ) -> Report:
-        """Run `agent` on every case, `trials` times each, and apply every check.
+        """Run the agent on every case and apply every check.
 
-        `agent` may be a plain function or an `async def`. Up to `concurrency`
-        runs are in flight at once; a run that takes longer than `timeout`
-        seconds fails. Results keep case order however runs finish.
+        Args:
+            cases: The cases to run. Results keep their order.
+            agent: Any function or `async def` that takes the input, or the input
+                and a `Recorder`.
+            trials: Runs per case. Use more than 1 when the same input can get
+                different answers.
+            concurrency: Agent calls at once. Above 1, a plain function runs in
+                threads, so it must be thread-safe.
+            timeout: Seconds before a call counts as a crash.
 
-        A sampled agent gives different answers to the same input. Several trials
-        per case let `compare` tell a real regression from a bad draw.
+        Raises:
+            ValueError: The suite has no checks, or a number is out of range.
+            RuntimeError: Called inside an event loop. Use `aevaluate` there.
+
+        Example:
+            report = suite.evaluate(cases, agent, trials=10, concurrency=8, timeout=60)
+            report.pass_rate  # 1.0
         """
         if concurrency == 1 and timeout is None and not _is_async(agent):
             # The common local case needs no event loop or threads.
@@ -132,7 +170,7 @@ class Suite:
         concurrency: int = 1,
         timeout: float | None = None,
     ) -> Report:
-        """`evaluate` for code already inside an event loop."""
+        """`evaluate`, for code already inside an event loop."""
         self._validate(trials, concurrency, timeout)
         limit = asyncio.Semaphore(concurrency)
 
@@ -154,7 +192,10 @@ class Suite:
             raise ValueError(f"timeout must be positive, got {timeout!r}")
 
     def _judge(self, index: int, case: Case, trial: int, result: Result) -> CaseReport:
-        return CaseReport(case, result, [c.run(case, result) for c in self.checks], index, trial)
+        report = CaseReport(case, result, [c.run(case, result) for c in self.checks], index, trial)
+        if self._on_run:
+            self._on_run()
+        return report
 
 
 def _wants_recorder(agent: Callable) -> bool:

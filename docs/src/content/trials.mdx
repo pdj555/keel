@@ -1,0 +1,60 @@
+---
+title: Agents that vary
+nav: Trials
+about: Tell a real regression from a bad draw.
+order: 4
+---
+import Falls from "../components/Falls.astro";
+
+Ask a model the same question twice and you can get two answers. With one run per case, one unlucky answer looks like a regression. Run each case several times and keel compares how often it passed.
+
+```bash
+keel run --trials 10 --update-baseline
+```
+
+The baseline remembers the number of trials, and later runs use it.
+
+{/* run: keel init && keel run --trials 10 --update-baseline && echo 'from itertools import count; turn = count(); steady = agent; agent = lambda query: steady(query) if "cancel" in query or next(turn) % 10 < 3 else "Contact support."' >> agent_suite.py */}
+
+```console
+$ keel run
+my-agent: 65% of runs pass (2 cases x 10 trials, pass^10 50%, score 0.65)
+  reset: on_topic failed 7/10 trials
+    answer: Contact support.
+
+compared to agent_baseline.json
+FAIL: 1 regression
+  reset: 10/10 -> 3/10, p=0.0015 (on_topic 3/10)
+next: fix the agent, or accept this run with --update-baseline
+```
+
+`reset` passed all 10 trials before and 3 of 10 now. An agent that had not changed would fall that far about once in 650 tries. `pass^10 50%` is the share of cases that passed all ten.
+
+## How many trials
+
+More trials catch smaller falls.
+
+<Falls />
+
+Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
+
+## How often it is wrong
+
+I simulated 20 cases that each pass 80 to 100% of the time.
+
+| What happens | One run | 10 trials | 20 trials |
+| --- | --- | --- | --- |
+| Nothing changed, but the build fails | 77% | 2% | 2% |
+| Every case passes 15 points less often, and the build fails | 100% | 98% | 100% |
+| One case falls from 95% to 30%, and the build fails | 91% | 80% | 99% |
+
+One run looks sensitive because it fails almost everything. These are shares of 2,000 seeded simulations, rounded. You can [run them yourself](https://github.com/pdj555/keel/blob/main/docs/rates.py).
+
+## How it decides
+
+Each case gets Fisher's exact test on its pass counts. One more test adds up all the cases, to catch a small drop spread across every one. Tarone's correction then keeps the chance that an unchanged agent fails anywhere under `--alpha`, which is 0.05 by default.
+
+## Limits
+
+- Each run must be a fresh one. If a cache returns the same answer ten times, that is one run.
+- The baseline is a sample too. A lucky one makes every later run look worse. If code that has not changed keeps failing, save the baseline again with more trials.

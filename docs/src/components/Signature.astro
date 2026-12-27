@@ -1,0 +1,49 @@
+---
+// A Python signature with what each argument means written beside it. The names read first;
+// types and defaults are set back.
+import Text from "./Text.astro";
+
+const { text, about = {}, within } = Astro.props as { text: string; about?: Record<string, string>; within?: string };
+const [, before, name, rest] = text.match(/^((?:(?:async|await|class|keel\.) ?)*)([\w.]+)([\s\S]*)$/)!;
+const callable = rest.startsWith("(");
+
+// Split the arguments on the commas between them, skipping the ones inside types and strings.
+const args: string[] = [""];
+let end = 0;
+if (callable) {
+  let depth = 0;
+  let quote = "";
+  for (const c of rest) {
+    end++;
+    if (quote) quote = c === quote ? "" : quote;
+    else if (c === '"' || c === "'") quote = c;
+    else if ("([{".includes(c) && depth++ === 0) continue;
+    else if (")]}".includes(c) && --depth === 0) break;
+    if (c === "," && depth === 1 && !quote) args.push("");
+    else args[args.length - 1] += c;
+  }
+}
+const list = args.map((a) => a.trim()).filter(Boolean).map((a) => {
+  const [, stars, word, type] = a.match(/^(\**)(\w*)([\s\S]*)$/)!;
+  return { stars, word, type, note: word ? about[word] : stars === "*" && "Pass the ones below by name." };
+});
+const after = rest.slice(end);
+const noted = list.some((a) => a.word && a.note);
+const long = noted || text.includes("\n");
+const missing = Object.keys(about).filter((key) => !list.some((a) => a.word === key));
+if (missing.length) throw new Error(`${name} has notes for ${missing}, which are not arguments`);
+---
+<div class:list={["signature", { callable, noted }]}>
+  <code class="line">{before}<b>{name}</b>{callable && "("}{!long && list.map((a, i) => <>{i > 0 && " "}<span>{a.stars}{a.word}<i>{a.type}{list[i + 1] && ","}</i></span></>)}{!long && callable && ")"}{!long && (callable ? <>{" "}<span><i>{after.trim()}</i></span></> : <i>{after}</i>)}</code>
+  {long && (
+    <dl>
+      {list.map((a) => (
+        <div>
+          <dt><code>{a.stars}{a.word}<i>{a.type},</i></code></dt>
+          {a.note && <dd><Text text={a.note} within={within} /></dd>}
+        </div>
+      ))}
+    </dl>
+    <code class="line">)<i>{after}</i></code>
+  )}
+</div>

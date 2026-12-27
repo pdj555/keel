@@ -252,3 +252,14 @@ def test_a_drop_of_exactly_the_threshold_is_not_a_regression():
     before = s.evaluate([keel.Case(1.0, name="a")], lambda x: x)
     after = s.evaluate([keel.Case(0.95, name="a")], lambda x: x)
     assert keel.compare(before, after, threshold=0.05).ok
+
+
+def test_the_overall_score_is_named_only_when_no_case_explains_its_fall():
+    def run(**scores):
+        suite = keel.Suite("s")
+        suite.check(lambda case, result: result.output, name="good")
+        return suite.evaluate([keel.Case(k, name=k) for k in scores], scores.get)
+
+    # A new case is not compared, so the score is all that shows it fails.
+    assert keel.compare(run(a=1.0), run(a=1.0, b=0.0)).regressions == ["overall score: 1.00 -> 0.50"]
+    assert keel.compare(run(a=1.0), run(a=0.0)).regressions == ["a: good broke"]

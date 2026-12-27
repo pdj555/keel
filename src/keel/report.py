@@ -15,32 +15,57 @@ from .core import Case, CheckOutcome, Result
 
 @dataclass
 class CaseReport:
-    """One run of one case. With `trials`, a case has several runs."""
+    """One run of one case. With trials, a case has several.
+
+    Attributes:
+        case: The case.
+        result: What the agent did.
+        outcomes: What each check decided.
+        index: The case's position in the suite.
+        trial: Which run of the case this is, from 0.
+
+    Example:
+        report = suite.evaluate(cases, agent)
+        slow = [run.case.name for run in report.cases if run.result.latency_ms > 5000]
+    """
 
     case: Case
     result: Result
     outcomes: list[CheckOutcome]
-    index: int | None = None  # the case's position in the run; groups its trials
+    index: int | None = None  # groups a case's trials
     trial: int = 0
 
     @property
     def passed(self) -> bool:
-        """A run passes when the agent did not crash and every check passed."""
+        """True if the agent did not crash and every check passed."""
         return not self.result.crashed and all(o.passed for o in self.outcomes)
 
     @property
     def score(self) -> float:
+        """Weighted mean of the check scores."""
         total_w = sum(o.weight for o in self.outcomes) or 1.0
         return sum(o.score * o.weight for o in self.outcomes) / total_w
 
 
 @dataclass
 class Report:
+    """Everything one evaluation produced. `Suite.evaluate` returns it.
+
+    Attributes:
+        suite: Name of the suite.
+        cases: One `CaseReport` per run, in case order.
+
+    Example:
+        report = suite.evaluate(cases, agent)
+        report.summary()  # 'my-agent: 2 of 2 cases pass (score 1.00)'
+        report.failures()  # []
+    """
+
     suite: str
     cases: list[CaseReport] = field(default_factory=list)
 
     def runs(self) -> list[tuple[str, list[CaseReport]]]:
-        """(label, runs) per case, in case order. One run per case without trials."""
+        """Each case's label and its runs, in case order."""
         groups: dict[int, list[CaseReport]] = {}
         for pos, c in enumerate(self.cases):
             groups.setdefault(pos if c.index is None else c.index, []).append(c)
@@ -48,17 +73,18 @@ class Report:
 
     @property
     def trials(self) -> int:
+        """Runs per case."""
         return max((len(runs) for _, runs in self.runs()), default=1)
 
     # ---- headline numbers -------------------------------------------------
     @property
     def n(self) -> int:
-        """Number of cases (not runs)."""
+        """Number of cases, not runs."""
         return len(self.runs())
 
     @property
     def pass_hat_k(self) -> float:
-        """Share of cases that passed every trial: pass^k, a reliability floor."""
+        """Share of cases that passed every trial."""
         groups = self.runs()
         if not groups:
             return 0.0
@@ -73,16 +99,18 @@ class Report:
 
     @property
     def score(self) -> float:
+        """Mean score of every run."""
         if not self.cases:
             return 0.0
         return sum(c.score for c in self.cases) / len(self.cases)
 
     @property
     def crashes(self) -> int:
+        """Number of runs that crashed."""
         return sum(1 for c in self.cases if c.result.crashed)
 
     def by_check(self) -> dict[str, dict[str, float]]:
-        """Per-check pass rate and mean score across all cases."""
+        """Pass rate and mean score of each check, by name."""
         names: list[str] = []
         for c in self.cases:
             for o in c.outcomes:
@@ -99,9 +127,10 @@ class Report:
         return out
 
     def failures(self) -> list[tuple[str, str, str]]:
-        """(case label, check name, detail) for every failed check.
+        """Case label, check name and detail for every failed check.
 
-        With trials, one row per case and check says how many trials failed.
+        With trials, there is one row per case and check, and the detail says how
+        many trials failed.
         """
         rows = []
         for label, runs in self.runs():
@@ -124,6 +153,7 @@ class Report:
 
     # ---- rendering --------------------------------------------------------
     def summary(self) -> str:
+        """The result in one line."""
         k = self.trials
         if k > 1:
             crashes = f", {self.crashes} crashed" if self.crashes else ""
@@ -136,6 +166,7 @@ class Report:
         return f"{self.suite}: {passed} of {self.n} cases pass (score {self.score:.2f}{crashes})"
 
     def to_markdown(self) -> str:
+        """The full report as Markdown."""
         lines = [f"# keel report: {self.suite}", ""]
         k = self.trials
         if k > 1:
@@ -162,6 +193,7 @@ class Report:
 
     # ---- serialization (for baselines) -----------------------------------
     def to_dict(self) -> dict[str, Any]:
+        """Labels, pass counts and scores as plain data, without inputs or answers."""
         return {
             "suite": self.suite,
             "pass_rate": self.pass_rate,
@@ -173,6 +205,7 @@ class Report:
         }
 
     def save(self, path: str) -> None:
+        """Write `to_dict()` to a JSON file, to compare against later."""
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)
 

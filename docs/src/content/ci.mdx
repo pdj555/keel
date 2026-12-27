@@ -1,0 +1,64 @@
+---
+title: Block the merge
+nav: CI
+about: GitHub Actions, pytest or any other CI.
+order: 6
+---
+import Action from "../components/Action.astro";
+import ExitCodes from "../components/ExitCodes.astro";
+
+[Save a baseline](/docs/start#save-a-baseline) and commit it first.
+
+## GitHub Actions
+
+```yaml title=".github/workflows/agent.yml"
+name: agent
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  keel:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pdj555/keel@v0.4.0
+        with:
+          suite: agent_suite.py
+          baseline: agent_baseline.json
+          extra-requirements: -r requirements.txt
+```
+
+The report goes to the job summary. The Action fails if the baseline is missing. GitHub does not give secrets to pull requests from forks, so a suite that calls a model fails there.
+
+<Action />
+
+The Action sets one output, `passed`, to `true` or `false`.
+
+## pytest
+
+```python title="test_agent.py"
+import keel
+from agent_suite import agent, cases, suite
+
+
+def test_agent_did_not_regress():
+    keel.assert_no_regression(suite, cases, agent, "agent_baseline.json", trials=10)
+```
+
+{/* run: keel init && pytest -q && pytest -q && KEEL_UPDATE_BASELINE=1 pytest -q */}
+
+The first run saves the baseline and passes, so commit the file it writes. To accept a change, run the test with `KEEL_UPDATE_BASELINE=1`.
+
+## Anywhere else
+
+```bash
+keel run --require-baseline
+```
+
+Without `--require-baseline`, a run that finds no baseline has nothing to compare to, and passes.
+
+<ExitCodes />

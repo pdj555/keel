@@ -1,0 +1,11 @@
+---
+import Text from "./Text.astro";
+const { items, within } = Astro.props as { items?: Record<string, string>; within?: string };
+---
+{items && (
+  <dl class="raises">
+    {Object.entries(items).map(([name, text]) => (
+      <div><dt>Raises <code>{name}</code></dt><dd><Text text={text} within={within} /></dd></div>
+    ))}
+  </dl>
+)}

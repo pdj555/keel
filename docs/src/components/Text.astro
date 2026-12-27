@@ -1,0 +1,12 @@
+---
+// Docstring text: escapes HTML, turns `code` into <code>, and links the names the Python page has.
+import { link } from "../names.ts";
+
+const { text, within, plain = false } = Astro.props;
+const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const code = (_: string, name: string) => {
+  const href = plain ? undefined : link(name, within);
+  return href ? `<a href="${href}"><code>${name}</code></a>` : `<code>${name}</code>`;
+};
+---
+<Fragment set:html={escaped.replace(/(\w)'(\w)/g, "$1’$2").replace(/`([^`]+)`/g, code)} />

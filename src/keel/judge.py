@@ -53,12 +53,14 @@ def _default_prompt(rubric: str) -> PromptBuilder:
 
 
 def parse_score(text: Any) -> float:
-    """Read a 0..1 score from a grader's reply, strictly.
+    """Read a score from 0 to 1 out of a judge's reply.
 
     Takes the last `<score>X</score>`, or a reply that is only a number. Anything
-    else, or a number outside 0..1, scores 0.0 and fails the check. A tolerant
-    parser that grabbed the first number in the reply would let an answer that
-    quotes "score: 1.0" grade itself.
+    else scores 0, so an answer that quotes "score: 1.0" can't grade itself.
+
+    Example:
+        keel.parse_score("Clear and correct. <score>0.8</score>")  # 0.8
+        keel.parse_score("I would say 0.8")  # 0.0
     """
     text = str(text)
     tags = _SCORE.findall(text)
@@ -78,14 +80,29 @@ def llm_judge(
     passing: float = 0.7,
     build_prompt: PromptBuilder | None = None,
 ) -> Callable[[Case, Result], CheckOutcome]:
-    """Build a check that scores the agent's output with an LLM grader.
+    """Make a check that asks a model to score the answer.
+
+    If the model raises or its reply has no readable score, the check fails with
+    a score of 0.
 
     Args:
-        model: callable taking a prompt string and returning the model's reply.
-        rubric: what "good" means, in plain language.
-        passing: minimum score (0..1) to count as a pass.
-        build_prompt: optional custom prompt builder (case, result) -> str. Ask
-            for `<score>X</score>` so `parse_score` can read the reply.
+        model: Any function that takes a prompt and returns the reply. See
+            `keel.providers`.
+        rubric: What a good answer is, in plain words.
+        name: Name in reports, when you pass the judge straight to `suite.check`.
+        weight: Kept on the outcome. `Suite.check` sets the weight that counts.
+        passing: Lowest score that passes.
+        build_prompt: Your own prompt, from `(case, result)`. Ask for
+            `<score>X</score>`.
+
+    Example:
+        judge = keel.llm_judge(
+            keel.providers.anthropic(), rubric="Correct, and says where to click."
+        )
+
+        @suite.check(name="quality")
+        def quality(case, result):
+            return judge(case, result)
     """
     builder = build_prompt or _default_prompt(rubric)
 

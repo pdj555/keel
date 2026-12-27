@@ -1,0 +1,44 @@
+---
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/atkinson-hyperlegible-mono";
+import "../style.css";
+import Nav from "../components/Nav.astro";
+
+interface Props {
+  title: string;
+  about: string;
+  path: string;
+  sections?: { id: string; text: string }[];
+}
+const { title, about, path, sections = [] } = Astro.props;
+const full = path === "/docs" ? "keel, a regression gate for LLM agents" : `${title} | keel`;
+const url = new URL(path, Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{full}</title>
+    <meta name="description" content={about} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {path !== "/404" && <link rel="alternate" type="text/markdown" href={path === "/docs" ? "/llms.txt" : `${path}.md`} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={about} />
+    <meta property="og:image" content={new URL("/og.png", Astro.site).href} />
+    <meta property="og:image:alt" content="The pass rate stayed at 50%. Password reset broke." />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Nav path={path} sections={sections} />
+    <main id="main">
+      <slot />
+    </main>
+    <script>import "../copy.ts";</script>
+  </body>
+</html>

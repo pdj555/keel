@@ -9,23 +9,32 @@ All notable changes to keel are documented here. Format loosely follows
 
 ### Added
 - `keel init` writes a starter suite.
+- `keel run` needs no paths. It runs `agent_suite.py` and compares it to the baseline beside it, if there is one. `--update-baseline` saves that file.
+- `keel run` shows the answer behind each failure, and counts finished runs on a terminal.
 - `keel diff before.json after.json` compares two saved runs without calling the agent.
-- `keel run --case NAME` runs one case and prints the agent's answer.
+- `keel run --case NAME` runs one case and prints the whole answer, or the traceback.
 - `keel run --save FILE` keeps a run, with or without a baseline.
 - `keel run --json` and `keel diff --json`. Only the result goes to stdout; anything your suite prints goes to stderr.
-- `keel run --require-baseline` fails when the baseline does not exist. Without it, a mistyped path creates a new baseline and passes.
+- `keel run --require-baseline` fails when there is no baseline.
+- A mistyped command or option says which one you meant.
 - `Diff.to_dict()`.
 - `timeout` on the GitHub Action.
+- Python 3.14 and 3.15 are tested.
+- Docs at [keel.pdj.dev/docs](https://keel.pdj.dev/docs). Every example in them runs in the tests.
 
 ### Changed
 - `keel run` names each failed case and check. It used to print only the count.
+- `keel demo` shows both runs, case by case.
 - `--trials` defaults to what the baseline used, in the CLI and the Action.
 - A trial count that does not match the baseline stops the run before the agent is called, not after.
+- The overall score, and the test across all cases, are listed as regressions only when no single case explains them. What fails the gate has not changed.
+- The Action runs Python 3.14 unless told otherwise.
 
 ### Fixed
 - Exit 1 now always means a regression. A suite that raised, an unreadable baseline or mismatched trials also exited 1; they exit 2.
 - An agent or check that calls `sys.exit(0)` fails its case. It used to end the run with exit 0, which passed the gate.
 - A suite can import modules beside it and in the current directory. The `keel` command could import neither.
+- Control codes in an agent's answer are not sent to the terminal.
 
 ## [0.3.0] - 2026-12-16
 

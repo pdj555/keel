@@ -1,0 +1,45 @@
+---
+import { getCollection } from "astro:content";
+import reference from "../reference.json";
+
+const { path, sections } = Astro.props;
+const pages = (await getCollection("pages")).sort((a, b) => a.data.order - b.data.order);
+const groups = [
+  { name: "Guides", pages: pages.filter((p) => p.data.order < 7) },
+  { name: "Reference", pages: pages.filter((p) => p.data.order >= 7) },
+];
+const here = pages.find((p) => `/docs/${p.id}` === path);
+---
+<header class="top">
+  <a class="mark" href="/docs" aria-current={path === "/docs" ? "page" : undefined}>keel</a>
+  <span class="version">{reference.version}</span>
+</header>
+{["wide", "narrow"].map((size) => {
+  const List = size === "wide" ? "div" : "details";
+  return (
+    <List class={`menu ${size}`}>
+      {size === "narrow" && <summary>{here ? here.data.nav : "Menu"}</summary>}
+      <nav aria-label="Docs">
+        {groups.map((group) => (
+          <>
+            <h2>{group.name}</h2>
+            <ul>
+              {group.pages.map((page) => (
+                <li>
+                  <a href={`/docs/${page.id}`} aria-current={page === here ? "page" : undefined}>{page.data.nav}</a>
+                  {page === here && sections.length > 0 && (
+                    <ul>{sections.map((s) => <li><a href={`#${s.id}`}>{s.text}</a></li>)}</ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
+        <ul class="away">
+          <li><a href="https://github.com/pdj555/keel">GitHub</a></li>
+          <li><a href="https://github.com/pdj555/keel/blob/main/CHANGELOG.md">Changelog</a></li>
+        </ul>
+      </nav>
+    </List>
+  );
+})}
