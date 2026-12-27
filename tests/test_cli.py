@@ -358,6 +358,7 @@ def test_json_is_the_only_thing_on_stdout(folder, capsys):
         "alpha": None,
         "regressions": [],
         "improvements": [],
+        "added": [],
     }
 
 
@@ -399,3 +400,49 @@ def test_an_exit_inside_the_run_cannot_pass_the_gate(folder, capsys, where, flag
     (folder / "exits.py").write_text(source)
     assert main(["run", "exits.py", "--baseline", "base.json", *flags]) == 1
     assert "FAIL: " in capsys.readouterr().out
+
+
+def _suite(path, answer, *names, check="keel.contains(result.text, 'ok')"):
+    path.write_text(
+        "import keel\n"
+        f"agent = lambda q: {answer!r}\n"
+        "suite = keel.Suite('s')\n"
+        f"suite.check(lambda case, result: {check}, name='ok')\n"
+        f"cases = [keel.Case(n, name=n) for n in {names!r}]\n"
+    )
+
+
+def test_a_new_case_is_named_until_it_is_in_the_baseline(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _suite(tmp_path / "agent_suite.py", "ok", "a")
+    assert main(["run", "--update-baseline"]) == 0
+    _suite(tmp_path / "agent_suite.py", "ok", "a", "refund")
+    capsys.readouterr()
+    assert main(["run"]) == 0
+    assert capsys.readouterr().out.endswith(
+        "OK: no regressions\nnot in the baseline, so not compared: refund\n"
+        "next: add it to the baseline with --update-baseline\n"
+    )
+    assert main(["run", "--update-baseline"]) == main(["run"]) == 0
+    assert capsys.readouterr().out.endswith("OK: no regressions\n")
+
+
+def test_two_trials_are_refused_only_when_something_depends_on_them(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _suite(tmp_path / "agent_suite.py", "ok", "a")
+    assert main(["run", "--trials", "2"]) == 0  # a look, not a gate
+    assert main(["run", "--trials", "2", "--update-baseline"]) == 2
+    assert "Use 3 or more" in capsys.readouterr().err
+    assert not (tmp_path / "agent_baseline.json").exists()
+
+
+def test_the_markdown_report_shows_the_answer_and_stays_one_table(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    answer = "Call us | any time\n![x](http://example.com/x.png) `now`"
+    _suite(tmp_path / "agent_suite.py", answer, "a|b", check="(False, 'said: ' + result.text)")
+    main(["run", "--markdown"])
+    rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("| a")]
+    assert rows == [
+        r"| a\|b | ok | said: Call us \| any time ![x](http://example.com/x.png) `now` "
+        r"| `Call us \| any time ![x](http://example.com/x.png) 'now'` |"
+    ]

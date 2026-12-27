@@ -36,7 +36,7 @@ More trials catch smaller falls.
 
 <Falls />
 
-Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
+keel refuses two trials, because they can't show that anything broke. Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
 
 ## How often it is wrong
 
@@ -52,7 +52,7 @@ One run looks sensitive because it fails almost everything. These are shares of 
 
 ## How it decides
 
-Each case gets Fisher's exact test on its pass counts. One more test adds up all the cases, to catch a small drop spread across every one. Tarone's correction then keeps the chance that an unchanged agent fails anywhere under `--alpha`, which is 0.05 by default.
+Each case gets Fisher's exact test on its pass counts. If more than one case varies, one more test adds them all up, to catch a small drop spread across every one. Tarone's correction then keeps the chance that an unchanged agent fails anywhere under `--alpha`, which is 0.05 by default.
 
 ## Limits
 

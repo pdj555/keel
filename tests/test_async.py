@@ -1,6 +1,7 @@
 """Async agents are awaited, runs overlap up to `concurrency`, and slow runs time out."""
 
 import asyncio
+import contextvars
 import os
 import subprocess
 import sys
@@ -202,3 +203,32 @@ def test_process_exits_with_a_hung_sync_agent_still_running(tmp_path):
     out = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=30, env=env)
     assert out.stdout.strip() == "done", out.stderr
     assert time.perf_counter() - start < 10
+
+
+def test_a_slow_check_does_not_time_out_or_slow_down_other_agent_calls():
+    suite = keel.Suite("s")
+
+    @suite.check
+    def judge(case, result):
+        time.sleep(0.15)
+        return True
+
+    async def agent(steps):
+        for _ in range(steps):
+            await asyncio.sleep(0.01)
+        return "a"
+
+    cases = [keel.Case(1 + i % 4 * 5) for i in range(12)]
+    start = time.perf_counter()
+    report = suite.evaluate(cases, agent, concurrency=6, timeout=0.6)
+    assert report.crashes == 0
+    assert time.perf_counter() - start < 1.5  # judged one at a time, the checks alone take 1.8s
+    assert max(run.result.latency_ms for run in report.cases) < 550
+
+
+def test_checks_see_the_callers_context_variables():
+    user = contextvars.ContextVar("user", default="nobody")
+    suite = keel.Suite("s")
+    suite.check(lambda case, result: user.get() == "p", name="who")
+    user.set("p")
+    assert suite.evaluate([keel.Case(i) for i in range(3)], str, concurrency=3).pass_rate == 1.0

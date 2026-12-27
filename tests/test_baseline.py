@@ -254,12 +254,49 @@ def test_a_drop_of_exactly_the_threshold_is_not_a_regression():
     assert keel.compare(before, after, threshold=0.05).ok
 
 
-def test_the_overall_score_is_named_only_when_no_case_explains_its_fall():
-    def run(**scores):
-        suite = keel.Suite("s")
-        suite.check(lambda case, result: result.output, name="good")
-        return suite.evaluate([keel.Case(k, name=k) for k in scores], scores.get)
+def scored(**scores):
+    suite = keel.Suite("s")
+    suite.check(lambda case, result: result.output, name="good")
+    return suite.evaluate([keel.Case(k, name=k) for k in scores], scores.get)
 
-    # A new case is not compared, so the score is all that shows it fails.
-    assert keel.compare(run(a=1.0), run(a=1.0, b=0.0)).regressions == ["overall score: 1.00 -> 0.50"]
-    assert keel.compare(run(a=1.0), run(a=0.0)).regressions == ["a: good broke"]
+
+@pytest.mark.parametrize("size", [1, 10, 40])
+def test_a_new_case_is_named_and_never_fails_the_gate(size):
+    steady = {f"c{i}": 1.0 for i in range(size)}
+    diff = keel.compare(scored(**steady), scored(**steady, refund=0.0))
+    assert diff.ok  # it failed a small suite, through the overall score, and passed a large one in silence
+    assert diff.added == diff.to_dict()["added"] == ["refund"]
+    assert diff.summary() == "OK: no regressions\nnot in the baseline, so not compared: refund"
+    assert "- refund" in diff.to_markdown()
+
+
+def test_a_new_case_does_not_hide_a_break():
+    diff = keel.compare(scored(a=1.0), scored(a=0.0, b=1.0))
+    assert diff.regressions == ["a: good broke"]
+    assert diff.added == ["b"]
+
+
+@pytest.mark.parametrize("trials", [1, 10])
+def test_a_new_check_is_named_and_never_fails_the_gate(trials):
+    def run(**checks):
+        suite = keel.Suite("s")
+        for name, passes in checks.items():
+            suite.check(lambda case, result, passes=passes: passes, name=name)
+        return suite.evaluate([keel.Case(i, name=f"c{i}") for i in range(3)], str, trials=trials)
+
+    diff = keel.compare(run(old=True), run(old=True, tone=False))
+    assert diff.ok
+    assert diff.added == ["check tone"]
+    broke = keel.compare(run(old=True), run(old=False, tone=False))
+    assert len(broke.regressions) == 3
+
+
+def test_a_long_list_of_new_cases_is_cut_short():
+    diff = keel.compare(scored(a=1.0), scored(a=1.0, **{f"n{i}": 1.0 for i in range(8)}))
+    assert diff.summary().endswith("n0, n1, n2, n3, n4 and 3 more")
+    assert len(diff.added) == 8
+
+
+def test_a_baseline_path_can_be_a_path(tmp_path):
+    scored(a=1.0).save(tmp_path / "b.json")
+    assert keel.compare(tmp_path / "b.json", scored(a=0.0)).regressions == ["a: good broke"]

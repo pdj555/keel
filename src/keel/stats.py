@@ -28,6 +28,14 @@ def stratum(before: tuple[int, int], after: tuple[int, int]) -> Stratum:
     return ka, na, kb + ka, nb + na
 
 
+def fewest_trials(alpha: float) -> int:
+    """The fewest trials at which always passing before and never passing now is significant."""
+    n = 1
+    while 1 / comb(2 * n, n) > alpha:
+        n += 1
+    return n
+
+
 def tail(strata: list[Stratum], *, lower: bool) -> tuple[float, float]:
     """One-sided exact p-value of the summed after-passes, and the smallest
     p-value these margins could produce (for Tarone's correction).

@@ -3,6 +3,11 @@ import pytest
 import keel
 
 
+@pytest.fixture(autouse=True)
+def on_a_laptop(monkeypatch):
+    monkeypatch.delenv("CI", raising=False)
+
+
 def make():
     suite = keel.Suite("support")
 
@@ -74,3 +79,37 @@ def test_gate_rejects_a_case_regression_hidden_by_a_recovery(tmp_path):
         keel.assert_no_regression(suite, cases, lambda q: "cancel", str(baseline))
 
     assert baseline.read_text() == original_baseline
+
+
+def _gate(agent, baseline, *more, **options):
+    suite = keel.Suite("s")
+    suite.check(lambda case, result: keel.contains(result.text, "ok"), name="ok")
+    cases = [keel.Case(name, name=name) for name in ("a", *more)]
+    return keel.assert_no_regression(suite, cases, agent, baseline, **options)
+
+
+def test_a_missing_baseline_fails_in_ci_before_the_agent_is_called(tmp_path, monkeypatch):
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(AssertionError, match="nothing was compared"):
+        _gate(lambda q: pytest.fail("called"), tmp_path / "b.json")
+    assert not (tmp_path / "b.json").exists()
+    _gate(lambda q: "ok", tmp_path / "b.json", update=True)
+    _gate(lambda q: "ok", tmp_path / "b.json")
+
+
+def test_the_baseline_can_be_a_path(tmp_path):
+    _gate(lambda q: "ok", tmp_path / "new" / "b.json")
+    _gate(lambda q: "ok", tmp_path / "new" / "b.json")
+    with pytest.raises(AssertionError, match="ok broke"):
+        _gate(lambda q: "no", tmp_path / "new" / "b.json")
+
+
+def test_a_new_case_is_a_warning(tmp_path):
+    _gate(lambda q: "ok", tmp_path / "b.json")
+    with pytest.warns(UserWarning, match="not in the baseline, so not compared: refund"):
+        _gate(lambda q: "ok", tmp_path / "b.json", "refund")
+
+
+def test_too_few_trials_stop_before_the_agent_is_called(tmp_path):
+    with pytest.raises(ValueError, match="too few"):
+        _gate(lambda q: pytest.fail("called"), tmp_path / "b.json", trials=2)

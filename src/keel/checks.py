@@ -55,7 +55,9 @@ def not_contains(text: str, banned: Iterable[str] | str) -> bool:
     Example:
         keel.not_contains("Open Settings", ["contact support", "not sure"])  # True
     """
-    return not contains(text, banned, all_required=False)
+    banned = [banned] if isinstance(banned, str) else banned
+    hay = (text or "").lower()
+    return not any(word.lower() in hay for word in banned if word)
 
 
 def regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool:

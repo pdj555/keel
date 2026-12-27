@@ -1,3 +1,5 @@
+import pytest
+
 import keel
 from keel.judge import parse_score
 
@@ -70,3 +72,27 @@ def test_llm_judge_handles_model_errors_gracefully():
     report = suite.evaluate([keel.Case("q")], lambda q: "out")
     assert report.pass_rate == 0.0
     assert "error" in report.failures()[0][2]
+
+
+def test_a_judge_keeps_the_name_of_its_check():
+    suite = keel.Suite("s")
+    kind = keel.llm_judge(lambda p: "<score>1</score>", rubric="kind")
+    safe = keel.llm_judge(lambda p: "<score>0</score>", rubric="safe")
+
+    @suite.check(name="tone")
+    def first(case, result):
+        return kind(case, result)
+
+    @suite.check
+    def safety(case, result):
+        return safe(case, result)
+
+    by_check = suite.evaluate([keel.Case("q")], str).by_check()
+    assert {name: row["pass_rate"] for name, row in by_check.items()} == {"tone": 1.0, "safety": 0.0}
+
+
+@pytest.mark.parametrize("reply", ["Great answer. <score>9</score>", "I would rate this highly.", ""])
+def test_a_reply_without_a_score_says_so(reply):
+    outcome = keel.llm_judge(lambda p: reply, rubric="r")(keel.Case("q"), keel.Result("a"))
+    assert not outcome.passed and outcome.score == 0.0
+    assert outcome.detail == f"no score from 0 to 1 in the judge's reply: {reply or '(empty)'}"

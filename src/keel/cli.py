@@ -33,9 +33,9 @@ from dataclasses import replace
 from typing import Any, NoReturn
 
 from . import __version__, demo
-from .baseline import Diff, compare, trials_in
+from .baseline import Diff, check_power, compare, trials_in
 from .core import Case
-from .report import Report
+from .report import Report, one_line, printable
 
 SUITE = "agent_suite.py"
 
@@ -119,6 +119,8 @@ def _run(args) -> int:
             f"{path} was saved with --trials {trials_in(baseline)}, not {trials}. "
             "Drop --trials to match it, or add --update-baseline to replace it"
         )
+    if baseline or saves:
+        check_power(trials, args.alpha)
 
     # With --json, whatever the suite or agent prints goes to stderr.
     with contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext():
@@ -149,6 +151,8 @@ def _run(args) -> int:
             _print_verdict(diff)
             if not diff.ok:
                 print("next: fix the agent, or accept this run with --update-baseline")
+            elif diff.added:
+                print("next: add it to the baseline with --update-baseline")
         elif saves:
             print(f"baseline {'updated' if exists else 'created'}: {path}")
             print("next: commit it. Later runs are compared to it")
@@ -245,17 +249,17 @@ def _print_report(report: Report, args) -> None:
         print()
         print(report.to_markdown())
     else:
-        answers = {} if args.case else _answers(report)  # with --case the whole answer follows
+        answers = {} if args.case else report.failed_answers()  # with --case the whole answer follows
         failures = _failures(report)
         for i, (label, check, detail) in enumerate(failures):
             print("  " + _failure(label, check, detail))
             last = i + 1 == len(failures) or failures[i + 1][0] != label
             if last and label in answers:
-                print("    answer: " + _one_line(answers[label]))
+                print("    answer: " + one_line(answers[label]))
     if args.case:
         for run in report.cases:
             print(f"\n{run.case.name}")
-            print(textwrap.indent(_printable(run.result.error or run.result.text), "  "))
+            print(textwrap.indent(printable(run.result.error or run.result.text), "  "))
 
 
 def _print_verdict(diff: Diff) -> None:
@@ -263,26 +267,6 @@ def _print_verdict(diff: Diff) -> None:
     if _is_terminal(sys.stdout) and "NO_COLOR" not in os.environ:
         head = f"\033[1;{32 if diff.ok else 31}m{head}\033[0m"
     print(head + ("\n" + rest if rest else ""))
-
-
-def _answers(report: Report) -> dict[str, str]:
-    """The first answer that failed, for each case that has one."""
-    found: dict[str, str] = {}
-    for label, runs in report.runs():
-        for run in runs:
-            if not run.passed and not run.result.crashed:
-                found.setdefault(label, run.result.text)
-    return found
-
-
-def _printable(text: str) -> str:
-    """Agent output is untrusted: drop the control codes a terminal would act on."""
-    return "".join(c if c.isprintable() or c in "\n\t" else " " for c in text)
-
-
-def _one_line(text: str, width: int = 160) -> str:
-    text = " ".join(_printable(text).split())
-    return text[: width - 3] + "..." if len(text) > width else text or "(empty)"
 
 
 def _is_terminal(stream) -> bool:
@@ -333,7 +317,7 @@ def _failure(label: str, check: str, detail: str) -> str:
 
 
 def _print_json(report: Report, diff: Diff | None) -> None:
-    answers = _answers(report)
+    answers = report.failed_answers()
     failures = [
         {"case": c, "check": k, "detail": d, "answer": answers.get(c)} for c, k, d in report.failures()
     ]

@@ -145,7 +145,7 @@ class CheckOutcome:
     """What one check decided. Return one when a bool or a score is not enough.
 
     Attributes:
-        name: Name of the check.
+        name: Name of the check. `Suite.check` sets it.
         passed: Whether it passed.
         score: 0 to 1. Unset means 1 for a pass and 0 for a fail.
         weight: Share of the case's score. `Suite.check` sets it.

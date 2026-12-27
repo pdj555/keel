@@ -204,8 +204,6 @@ def halves() -> list[dict]:
 
 def rules() -> list[dict]:
     """The baselines page: what fails the build and what does not."""
-    # Nine steady cases, so one case's change does not also move the overall score far.
-    steady = {f"steady-{i}": 1.0 for i in range(9)}
     changes = [
         ("A check that passed now fails", {"reset": 0.9}, {"reset": 0.6}),
         ("A score drops by more than 0.05", {"reset": 1.0}, {"reset": 0.9}),
@@ -217,14 +215,14 @@ def rules() -> list[dict]:
     ]
     rows = []
     for what, before, now in changes:
-        diff = keel.compare(saved({**before, **steady}), saved({**now, **steady}))
+        diff = keel.compare(saved({**before, "steady": 1.0}), saved({**now, "steady": 1.0}))
         rows.append(
             {
                 "what": what,
                 "before": before.get("reset", "absent"),
                 "now": now.get("reset", "absent"),
                 "ok": diff.ok,
-                "says": diff.regressions,
+                "says": [line.strip() for line in diff.summary().splitlines()[1:]],
             }
         )
     return rows

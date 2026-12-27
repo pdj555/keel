@@ -177,3 +177,43 @@ def test_cli_trials(tmp_path, capsys):
     assert "1 cases x 4 trials" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main(["run", str(suite_file), "--trials", "0"])
+
+
+def _passes(counts, trials):
+    """A run whose cases passed the given number of trials."""
+    left = list(counts)
+    suite = keel.Suite("s")
+    suite.check(lambda case, result: result.output, name="ok")
+
+    def agent(i):
+        left[i] -= 1
+        return left[i] >= 0
+
+    return suite.evaluate([keel.Case(i, name=f"c{i}") for i in range(len(counts))], agent, trials=trials)
+
+
+def test_one_case_that_breaks_in_a_steady_suite_is_caught_with_three_trials():
+    diff = keel.compare(_passes([3] * 20, 3), _passes([0] + [3] * 19, 3))
+    assert [line.split(",")[0] for line in diff.regressions] == ["c0: 3/3 -> 0/3"]
+
+
+@pytest.mark.parametrize("rate", [0.5, 0.8, 0.95])
+def test_one_unsteady_case_in_a_steady_suite_stays_under_alpha(rate):
+    """The exact chance that an unchanged agent fails the gate, over every possible pair of runs."""
+    n = 10
+    chance = [comb(n, k) * rate**k * (1 - rate) ** (n - k) for k in range(n + 1)]
+    runs = [_passes([k] + [n] * 4, n) for k in range(n + 1)]
+    alarms = sum(
+        chance[before] * chance[after]
+        for before in range(n + 1)
+        for after in range(before)
+        if not keel.compare(runs[before], runs[after]).ok
+    )
+    assert alarms <= 0.05
+
+
+def test_trials_too_few_to_show_a_break_are_refused():
+    with pytest.raises(ValueError, match=r"2 trials are too few .* Use 3 or more"):
+        keel.compare(_passes([2], 2), _passes([0], 2))
+    with pytest.raises(ValueError, match="Use 5 or more"):
+        keel.compare(_passes([4], 4), _passes([0], 4), alpha=0.01)

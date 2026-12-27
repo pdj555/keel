@@ -1,5 +1,5 @@
 {
- "version": "0.4.0",
+ "version": "0.5.0",
  "starter": "import keel\n\n\ndef agent(query):\n    # Call your agent here and return its answer.\n    answers = {\n        \"How do I reset my password?\": \"Open Settings and choose Reset password.\",\n        \"How do I cancel my plan?\": \"Open Billing and choose Cancel plan.\",\n    }\n    return answers[query]\n\n\nsuite = keel.Suite(\"my-agent\")\n\n\n@suite.check\ndef on_topic(case, result):\n    return keel.contains(result.text, case.expected)\n\n\ncases = [\n    keel.Case(\"How do I reset my password?\", name=\"reset\", expected=\"reset password\"),\n    keel.Case(\"How do I cancel my plan?\", name=\"cancel\", expected=\"cancel plan\"),\n]\n",
  "halves": [
   {
@@ -95,7 +95,9 @@
    "before": "absent",
    "now": 0.6,
    "ok": true,
-   "says": []
+   "says": [
+    "not in the baseline, so not compared: reset"
+   ]
   }
  ],
  "falls": [
@@ -105,7 +107,7 @@
     null,
     null,
     null,
-    null
+    0
    ]
   },
   {
@@ -126,13 +128,13 @@
     null,
     null,
     null,
-    null,
     0,
     0,
     1,
     2,
     3,
-    5
+    4,
+    6
    ]
   },
   {
@@ -144,7 +146,6 @@
     null,
     null,
     0,
-    0,
     1,
     1,
     2,
@@ -154,10 +155,11 @@
     5,
     6,
     7,
-    9,
+    8,
     10,
     11,
-    13,
+    12,
+    14,
     15
    ]
   }
@@ -342,13 +344,13 @@
  "action": [
   {
    "name": "suite",
-   "about": "Python file defining `suite`, `cases`, and `agent`.",
-   "default": "required"
+   "about": "Python file defining `suite`, `cases`, and `agent`. Leave empty for `agent_suite.py`.",
+   "default": ""
   },
   {
    "name": "baseline",
-   "about": "Committed baseline JSON. The gate fails if it is missing, so CI never silently creates one.",
-   "default": "required"
+   "about": "Committed baseline JSON. Leave empty for the one beside the suite, such as `agent_baseline.json`. The gate fails if it is missing.",
+   "default": ""
   },
   {
    "name": "threshold",
@@ -367,7 +369,7 @@
   },
   {
    "name": "concurrency",
-   "about": "Agent calls in flight at once. Leave at 1 unless the agent is thread-safe or async.",
+   "about": "Agent calls in flight at once. Leave at 1 unless the agent and the checks are thread-safe.",
    "default": "1"
   },
   {
@@ -430,7 +432,7 @@
         "cases": "The cases to run. Results keep their order.",
         "agent": "Any function or `async def` that takes the input, or the input and a `Recorder`.",
         "trials": "Runs per case. Use more than 1 when the same input can get different answers.",
-        "concurrency": "Agent calls at once. Above 1, a plain function runs in threads, so it must be thread-safe.",
+        "concurrency": "Agent calls at once. Above 1, plain functions run in threads, so the agent and the checks must be thread-safe.",
         "timeout": "Seconds before a call counts as a crash."
        },
        "raises": {
@@ -582,7 +584,7 @@
       "What one check decided. Return one when a bool or a score is not enough."
      ],
      "about": {
-      "name": "Name of the check.",
+      "name": "Name of the check. `Suite.check` sets it.",
       "passed": "Whether it passed.",
       "score": "0 to 1. Unset means 1 for a pass and 0 for a fail.",
       "weight": "Share of the case's score. `Suite.check` sets it.",
@@ -750,6 +752,13 @@
        ]
       },
       {
+       "name": "failed_answers",
+       "signature": "failed_answers() -> dict[str, str]",
+       "text": [
+        "The first answer that failed, by case label. A crash has no answer."
+       ]
+      },
+      {
        "name": "summary",
        "signature": "summary() -> str",
        "text": [
@@ -772,7 +781,7 @@
       },
       {
        "name": "save",
-       "signature": "save(path: str)",
+       "signature": "save(path: str | os.PathLike[str])",
        "text": [
         "Write `to_dict()` to a JSON file, to compare against later."
        ]
@@ -823,7 +832,7 @@
      "id": "compare",
      "text": [
       "Compare a run to a baseline, case by case.",
-      "A removed case or check always counts as a regression. A gate that passes because the failing test was deleted is not a gate."
+      "A removed case or check always counts as a regression. A gate that passes because the failing test was deleted is not a gate. A new one can't be compared until you update the baseline, so `Diff.added` names it."
      ],
      "about": {
       "baseline": "A `Report`, its dict, or the path of a saved one.",
@@ -832,10 +841,10 @@
       "alpha": "With trials, the most often an unchanged agent may fail the gate."
      },
      "raises": {
-      "ValueError": "The two runs used different trials, or `alpha` is not between 0 and 1."
+      "ValueError": "The two runs used different trials, or too few to show that a case broke, or `alpha` is not between 0 and 1."
      },
      "example": "suite.evaluate(cases, agent).save(\"baseline.json\")\n\ndiff = keel.compare(\"baseline.json\", suite.evaluate(cases, agent))\nassert diff.ok, diff.summary()",
-     "signature": "keel.compare(\n    baseline: Report | dict | str,\n    current: Report | dict,\n    threshold: float = 0.05,\n    *,\n    alpha: float = 0.05,\n) -> Diff"
+     "signature": "keel.compare(\n    baseline: Report | dict | str | os.PathLike[str],\n    current: Report | dict,\n    threshold: float = 0.05,\n    *,\n    alpha: float = 0.05,\n) -> Diff"
     },
     {
      "name": "Diff",
@@ -849,10 +858,11 @@
       "score_after": "Overall score of the new run.",
       "regressions": "One line for each thing that got worse.",
       "improvements": "One line for each thing that got better.",
-      "alpha": "The false-alarm rate allowed, or None without trials."
+      "alpha": "The false-alarm rate allowed, or None without trials.",
+      "added": "Cases and checks the baseline does not have, so nothing compared them."
      },
      "example": "before = suite.evaluate(cases, agent)\nafter = suite.evaluate(cases, lambda query: \"Open Settings to reset password.\")\ndiff = keel.compare(before, after)\ndiff.ok  # False\ndiff.regressions  # ['cancel: on_topic broke']",
-     "signature": "keel.Diff(\n    threshold: float,\n    score_before: float,\n    score_after: float,\n    regressions: list[str] = ...,\n    improvements: list[str] = ...,\n    alpha: float | None = None,\n)",
+     "signature": "keel.Diff(\n    threshold: float,\n    score_before: float,\n    score_after: float,\n    regressions: list[str] = ...,\n    improvements: list[str] = ...,\n    alpha: float | None = None,\n    added: list[str] = ...,\n)",
      "members": [
       {
        "name": "ok",
@@ -879,7 +889,7 @@
        "name": "summary",
        "signature": "summary() -> str",
        "text": [
-        "The verdict in one line, then one line per regression."
+        "The verdict in one line, then one line per regression, then what was not compared."
        ]
       },
       {
@@ -896,7 +906,7 @@
      "id": "assert_no_regression",
      "text": [
       "Fail a test if the agent regressed. Works in pytest or any test runner.",
-      "If the baseline file does not exist, this run is saved as the baseline and the test passes. Commit that file."
+      "If the baseline file does not exist, this run is saved as the baseline and the test passes. Commit that file. In CI, where `CI` is set, a missing baseline fails the test, because nothing was compared."
      ],
      "about": {
       "suite": "The suite to run.",
@@ -911,10 +921,10 @@
       "update": "Replace the baseline with this run. Defaults to whether `KEEL_UPDATE_BASELINE` is set."
      },
      "raises": {
-      "AssertionError": "Something regressed. The message says what."
+      "AssertionError": "Something regressed, or CI has no baseline. The message says what."
      },
      "example": "def test_agent_did_not_regress():\n    keel.assert_no_regression(suite, cases, agent, \"agent_baseline.json\", trials=10)",
-     "signature": "keel.assert_no_regression(\n    suite: Suite,\n    cases: Iterable[Case],\n    agent,\n    baseline: str,\n    *,\n    threshold: float = 0.05,\n    trials: int = 1,\n    alpha: float = 0.05,\n    concurrency: int = 1,\n    timeout: float | None = None,\n    update: bool | None = None,\n) -> Report"
+     "signature": "keel.assert_no_regression(\n    suite: Suite,\n    cases: Iterable[Case],\n    agent,\n    baseline: str | os.PathLike[str],\n    *,\n    threshold: float = 0.05,\n    trials: int = 1,\n    alpha: float = 0.05,\n    concurrency: int = 1,\n    timeout: float | None = None,\n    update: bool | None = None,\n) -> Report"
     }
    ]
   },
