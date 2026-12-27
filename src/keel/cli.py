@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import importlib.machinery
 import importlib.util
 import io
 import json
@@ -184,13 +185,21 @@ def _baseline_beside(suite: str) -> str:
     return os.path.splitext(suite)[0].removesuffix("_suite") + "_baseline.json"
 
 
+class _Uncached(importlib.machinery.SourceFileLoader):
+    """Python's cached copy of a file misses an edit of the same size made within a second,
+    and then the old agent is the one tested. This always compiles the file itself."""
+
+    def get_code(self, fullname: str) -> Any:
+        return self.source_to_code(self.get_data(self.path), self.path)
+
+
 def _load_suite(path: str) -> tuple[Any, list[Case], Any]:
     if path == SUITE and not os.path.exists(path):
         raise CannotRun(f"no {SUITE} here. Write one with `keel init`, or name yours: `keel run my_suite.py`")
     if not os.path.isfile(path):
         raise CannotRun(f"suite file not found: {path}")
     spec = importlib.util.spec_from_file_location("keel_user_suite", path)
-    if spec is None or spec.loader is None:
+    if spec is None or spec.origin is None:
         raise CannotRun(f"{path} is not a Python file")
     # The suite can import what sits beside it, as `python suite.py` allows, and
     # what sits in the current directory, where the project usually is.
@@ -200,7 +209,7 @@ def _load_suite(path: str) -> tuple[Any, list[Case], Any]:
     mod = importlib.util.module_from_spec(spec)
     sys.modules["keel_user_suite"] = mod
     try:
-        spec.loader.exec_module(mod)
+        _Uncached(spec.name, spec.origin).exec_module(mod)
     except (Exception, SystemExit) as exc:
         frames = exc.__traceback__  # start at the suite's own code, not keel's
         while frames and frames.tb_frame.f_code.co_filename != spec.origin:

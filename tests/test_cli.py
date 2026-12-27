@@ -476,3 +476,13 @@ def test_saving_a_baseline_names_the_cases_nothing_protects(tmp_path, monkeypatc
     _suite(tmp_path / "agent_suite.py", "ok", "a", "refund", check="case.name == 'a'")
     assert main(["run", "--update-baseline"]) == 0
     assert "\nalready failing, so not protected: refund\nnext: commit it" in capsys.readouterr().out
+
+
+def test_a_quick_edit_of_the_same_size_is_not_missed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    suite = tmp_path / "agent_suite.py"
+    for answer, args, code in (("ok", ["--update-baseline"], 0), ("no", [], 1)):
+        _suite(suite, answer, "a")
+        os.utime(suite, (1_700_000_000, 1_700_000_000))  # as if both were written in one second
+        assert main(["run", *args]) == code

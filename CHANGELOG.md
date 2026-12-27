@@ -25,6 +25,7 @@ All notable changes to keel are documented here. Format loosely follows
 
 ### Fixed
 - A judge is not called when the agent crashed.
+- keel always runs the suite file as it is now. An edit of the same size made within a second of the last run was missed, and the old agent was tested.
 - A slow check, such as a judge, no longer holds up the other agent calls. Eight at once used to be judged one at a time, answers looked slow, and good ones were counted as timeouts.
 - A check keeps the name you gave it. One that returned a `CheckOutcome`, as a judge does, was reported under the outcome's name, so two judges were merged into `llm_judge`. If your baseline has `llm_judge` in it, save it again.
 - A judge's reply without a score from 0 to 1 is reported as that, with the reply. It looked like a score of 0.
