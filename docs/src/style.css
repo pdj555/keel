@@ -76,6 +76,9 @@ a:hover { text-decoration-thickness: 2px; }
 .menu li ul { margin: 2px 0 10px 1px; padding-left: 14px; border-left: 2px solid var(--ink); }
 .menu li ul a { padding: 4px 0; font-size: 14px; color: var(--muted); }
 .menu li ul a:hover { color: var(--ink); }
+/* Marks the section being read, in browsers that can do it without a script. */
+.menu li ul { scroll-target-group: auto; }
+.menu li ul a:target-current { color: var(--ink); font-weight: 700; }
 
 /* Pages */
 
@@ -176,27 +179,55 @@ tbody th { font-weight: 400; }
 .key::before { content: ""; width: 14px; height: 14px; background: var(--fill); }
 figcaption { color: var(--muted); font-size: 16px; max-width: 68ch; }
 
-/* Reference */
+/* Reference. The name and what it does on the left, how to call it on the right. */
 
-dl { margin-block: 16px; }
-dl > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 24px; padding-block: 6px; }
-dt { overflow-wrap: anywhere; }
-.raises::before { content: attr(aria-label); display: block; padding-block: 6px 2px; color: var(--muted); }
-.returns { margin-top: 12px; }
-.overview { margin-top: 28px; border-top: 1px solid var(--line); }
+.overview { margin-top: 28px; border-top: 1px solid var(--line); font-size: 16px; }
 .overview section { display: grid; grid-template-columns: 168px minmax(0, 1fr); padding-block: 12px; border-bottom: 1px solid var(--line); }
-.overview dl { margin: 0; }
-.overview dl > div { grid-template-columns: 218px minmax(0, 1fr); padding-block: 3px; }
+.overview dl > div { display: grid; grid-template-columns: 218px minmax(0, 1fr); padding-block: 3px; }
+.overview dt { overflow-wrap: anywhere; }
 .overview :is(dd, .group) { color: var(--muted); }
 .overview .group { padding-top: 3px; }
-.overview :is(dl, .group) { font-size: 16px; }
-.entry { margin-top: 56px; }
-section > h2 + .entry { margin-top: 28px; }
-.entry > :is(h2, h3) { margin-top: 0; }
-.entry > :is(pre, .code), .member > pre { margin-block: 14px; }
-:is(h3, h4) + pre { background: var(--field) !important; border-color: transparent; }
-.members { margin-top: 28px; padding-left: 22px; border-left: 2px solid var(--line); }
-.member + .member { margin-top: 32px; }
+
+.entry { margin-top: 32px; border-top: 1px solid var(--ink); }
+.item { padding-block: 16px 24px; }
+.member { border-top: 1px solid var(--line); }
+.about > :is(h2, h3, h4) { margin-top: 0; }
+.about h4 { font: 700 16px/1.6 var(--mono); }
+.about h4 a { text-decoration: none; }
+.about h4 i { font-weight: 400; font-style: normal; color: var(--muted); }
+.about h4 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.about :is(h3, h4) + p { margin-top: 4px; }
+.call > * { margin-block: 14px 0; }
+
+/* A signature carries its own notes: each argument has its meaning beside it. */
+
+.signature { padding: 14px 20px; background: var(--field); font-size: 14px; line-height: 1.65; }
+.signature code { font-size: 14px; overflow-wrap: anywhere; }
+.signature .line { display: block; min-height: 0; padding: 0 0 0 4ch; text-indent: -4ch; }
+.signature .line span { display: inline-block; text-indent: 0; }
+.signature b { font-weight: 700; }
+.signature i { font-style: normal; color: var(--muted); }
+.signature dl { display: grid; grid-template-columns: fit-content(56%) minmax(0, 1fr); column-gap: 32px; }
+.signature dl > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.signature dt { padding-left: 8ch; text-indent: -4ch; font-family: var(--mono); }
+.signature dd { font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.noted dl { row-gap: 5px; padding-block: 5px; }
+/* A value you read, not a call you make, so it gets no box. */
+.signature:not(.callable) { padding: 0; background: none; }
+
+.raises > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 24px; padding-block: 4px; font-size: 16px; }
+
+@media (min-width: 1240px) {
+  article:has(.entry) { max-width: calc(1120px + 2 * var(--gutter)); }
+  article:has(.entry) > :not(section, .overview) { max-width: 800px; }
+  :is(.item, .overview section) { display: grid; grid-template-columns: 280px minmax(0, 1fr); column-gap: 48px; align-items: start; }
+  .overview dl > div { grid-template-columns: 224px minmax(0, 1fr); }
+  /* The name stays beside its details, on the first line of its signature. */
+  .about { position: sticky; top: 24px; padding-top: 13px; font-size: 16px; }
+  .about h2 { margin-top: -3px; }
+  .item:has(> .call > .signature:not(.callable)) .about { padding-top: 0; }
+  .call > :first-child { margin-top: 0; }
+}
 
 /* Home: the waterline */
 
@@ -301,6 +332,13 @@ input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6
 }
 
 @media (max-width: 620px) {
+  .signature { padding-inline: 14px; }
+  .signature dl { display: block; }
+  .signature dl > div { display: block; }
+  .signature dt { padding-left: calc(18px + 4ch); }
+  .signature dd { padding-left: 18px; }
+  .call > .signature:not(.callable) { margin-top: 4px; }
+  .noted dl > div { padding-block: 5px; }
   :root { --bar: 40px; }
   .hull { --size: 300px; }
   .hull h1 { font-size: 33px; }
@@ -311,15 +349,24 @@ input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6
   th, td { padding-right: 14px; }
   :is(.rules, .halves) :is(.before, th:nth-child(2)) { padding-right: calc(var(--bar) + 8px); }
   :is(.rules, .halves) :is(.now, th:nth-child(3)) { padding-left: calc(var(--bar) + 8px); }
+  .rules tr { display: grid; grid-template-columns: 7.5rem 7.5rem 1fr; }
+  .rules tr > :first-child { grid-column: 1 / -1; padding-bottom: 0; }
+  .rules tr > :last-child { text-align: right; }
+  .rules tbody td { padding-block: 8px; margin-bottom: 4px; }
+  .inputs tr { display: grid; grid-template-columns: 1fr auto; }
+  .inputs tr > * { padding-right: 0; }
+  .inputs tr > :not(:last-child) { padding-bottom: 0; }
+  .inputs tr > :last-child { grid-column: 1 / -1; padding-top: 2px; }
   .halves { margin-top: 20px; }
   .halves th:first-child { width: 31%; }
   .halves thead td { width: 14%; }
   .line { padding-inline: 14px; }
+  .call .line [style*="token-comment"] { display: block; white-space: normal; }
+  .call .line:has([style*="token-comment"]):not(:last-child) { padding-bottom: 8px; }
   [data-title]::before { padding-inline: 14px; }
   .falls ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
   .overview section { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
-  :is(dl, .overview dl) > div, .pages li { grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding-block: 8px; }
-  .members { padding-left: 14px; }
+  :is(.raises, .overview dl) > div, .pages li { grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding-block: 8px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

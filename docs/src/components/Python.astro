@@ -3,6 +3,8 @@ import { Code } from "astro:components";
 import { blocks } from "../blocks.ts";
 import reference from "../reference.json";
 import Heading from "./Heading.astro";
+import Raises from "./Raises.astro";
+import Signature from "./Signature.astro";
 import Text from "./Text.astro";
 
 type About = Record<string, string>;
@@ -13,10 +15,6 @@ type Entry = {
 const sections = reference.python as { title: string; id: string; about: string; entries: Entry[] }[];
 // The first sentence is what the overview shows.
 const brief = (e: Entry) => e.text[0].match(/^.*?\.(?= [A-Z]|$)/)?.[0] ?? e.text[0];
-const lists = (e: Entry) => [
-  { label: e.members ? "Fields" : "Parameters", items: e.about },
-  { label: "Raises", items: e.raises },
-];
 ---
 <div class="overview">
   {sections.map((section) => (
@@ -36,37 +34,31 @@ const lists = (e: Entry) => [
     {section.about && <p><Text text={section.about} /></p>}
     {section.entries.map((entry) => (
       <section class="entry">
-        <h3 id={entry.id}><a href={`#${entry.id}`}>{entry.name}</a></h3>
-        <Code code={entry.signature} lang="python" theme="css-variables" />
-        {entry.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
-        {lists(entry).map(({ label, items }) => items && (
-          <dl aria-label={label} class={label.toLowerCase()}>
-            {Object.entries(items).map(([name, text]) => (
-              <div><dt><code>{name}</code></dt><dd><Text text={text} within={entry.name} /></dd></div>
-            ))}
-          </dl>
-        ))}
-        {entry.returns && <p class="returns">Returns <Text text={entry.returns[0].toLowerCase() + entry.returns.slice(1)} /></p>}
-        {entry.example && <Code code={entry.example} lang="python" theme="css-variables" transformers={[blocks]} />}
-        {entry.members && entry.members.length > 0 && (
-          <div class="members">
-            {entry.members.map((member) => (
-              <section class="member">
-                <h4 id={`${entry.id}-${member.name}`} class="hidden">{entry.name}.{member.name}</h4>
-                <Code code={member.signature} lang="python" theme="css-variables" />
-                {member.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
-                {lists(member).map(({ items }, i) => items && (
-                  <dl aria-label={i ? "Raises" : "Parameters"} class={i ? "raises" : "parameters"}>
-                    {Object.entries(items).map(([name, text]) => (
-                      <div><dt><code>{name}</code></dt><dd><Text text={text} within={entry.name} /></dd></div>
-                    ))}
-                  </dl>
-                ))}
-                {member.example && <Code code={member.example} lang="python" theme="css-variables" transformers={[blocks]} />}
-              </section>
-            ))}
+        <section class="item" id={entry.id}>
+          <div class="about">
+            <h3><a href={`#${entry.id}`}>{entry.name}</a></h3>
+            {entry.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
           </div>
-        )}
+          <div class="call">
+            <Signature text={entry.signature} about={entry.about} within={entry.name} />
+            <Raises items={entry.raises} within={entry.name} />
+            {entry.returns && <p class="returns">Returns <Text text={entry.returns[0].toLowerCase() + entry.returns.slice(1)} within={entry.name} /></p>}
+            {entry.example && <Code code={entry.example} lang="python" theme="css-variables" transformers={[blocks]} />}
+          </div>
+        </section>
+        {(entry.members ?? []).map((member) => (
+          <section class="item member" id={`${entry.id}-${member.name}`}>
+            <div class="about">
+              <h4><a href={`#${entry.id}-${member.name}`}><i>{entry.name}</i>.{member.name}</a></h4>
+              {member.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
+            </div>
+            <div class="call">
+              <Signature text={member.signature} about={member.about} within={entry.name} />
+              <Raises items={member.raises} within={entry.name} />
+              {member.example && <Code code={member.example} lang="python" theme="css-variables" transformers={[blocks]} />}
+            </div>
+          </section>
+        ))}
       </section>
     ))}
   </section>

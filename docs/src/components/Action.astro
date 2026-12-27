@@ -2,14 +2,15 @@
 import reference from "../reference.json";
 import Text from "./Text.astro";
 ---
-<table>
-  <thead><tr><th scope="col">Input</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
-  <tbody>
+{/* The roles keep this a table for screen readers when a phone lays its rows out as grids. */}
+<table class="inputs" role="table">
+  <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Input</th><th role="columnheader" scope="col">Default</th><th role="columnheader" scope="col">Meaning</th></tr></thead>
+  <tbody role="rowgroup">
     {reference.action.map((input) => (
-      <tr>
-        <td><code>{input.name}</code></td>
-        <td>{input.default === "required" ? "required" : input.default && <code>{input.default}</code>}</td>
-        <td><Text text={input.about} /></td>
+      <tr role="row">
+        <td role="cell"><code>{input.name}</code></td>
+        <td role="cell">{input.default === "required" ? "required" : input.default && <code>{input.default}</code>}</td>
+        <td role="cell"><Text text={input.about} /></td>
       </tr>
     ))}
   </tbody>
