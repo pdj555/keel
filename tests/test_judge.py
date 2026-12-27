@@ -96,3 +96,10 @@ def test_a_reply_without_a_score_says_so(reply):
     outcome = keel.llm_judge(lambda p: reply, rubric="r")(keel.Case("q"), keel.Result("a"))
     assert not outcome.passed and outcome.score == 0.0
     assert outcome.detail == f"no score from 0 to 1 in the judge's reply: {reply or '(empty)'}"
+
+
+def test_a_crash_is_not_judged():
+    calls = []
+    judge = keel.llm_judge(lambda p: calls.append(p) or "<score>1</score>", rubric="r")
+    outcome = judge(keel.Case("q"), keel.Result(error="boom"))
+    assert not outcome.passed and not calls

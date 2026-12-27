@@ -921,7 +921,7 @@
       "update": "Replace the baseline with this run. Defaults to whether `KEEL_UPDATE_BASELINE` is set."
      },
      "raises": {
-      "AssertionError": "Something regressed, or CI has no baseline. The message says what."
+      "AssertionError": "Something regressed, CI has no baseline, or no case works in the run to save. The message says which."
      },
      "example": "def test_agent_did_not_regress():\n    keel.assert_no_regression(suite, cases, agent, \"agent_baseline.json\", trials=10)",
      "signature": "keel.assert_no_regression(\n    suite: Suite,\n    cases: Iterable[Case],\n    agent,\n    baseline: str | os.PathLike[str],\n    *,\n    threshold: float = 0.05,\n    trials: int = 1,\n    alpha: float = 0.05,\n    concurrency: int = 1,\n    timeout: float | None = None,\n    update: bool | None = None,\n) -> Report"
@@ -938,7 +938,7 @@
      "id": "llm_judge",
      "text": [
       "Make a check that asks a model to score the answer.",
-      "If the model raises or its reply has no readable score, the check fails with a score of 0."
+      "If the model raises or its reply has no readable score, the check fails with a score of 0. An agent that crashed is not judged, so it costs no model call."
      ],
      "about": {
       "model": "Any function that takes a prompt and returns the reply. See `keel.providers`.",

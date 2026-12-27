@@ -25,7 +25,7 @@ import os
 import warnings
 from collections.abc import Iterable
 
-from .baseline import check_power, compare
+from .baseline import NOTHING_WORKS, check_power, compare, unprotected
 from .core import Case
 from .report import Report
 from .suite import Suite
@@ -65,8 +65,8 @@ def assert_no_regression(
             `KEEL_UPDATE_BASELINE` is set.
 
     Raises:
-        AssertionError: Something regressed, or CI has no baseline. The message
-            says what.
+        AssertionError: Something regressed, CI has no baseline, or no case works in
+            the run to save. The message says which.
 
     Example:
         def test_agent_did_not_regress():
@@ -85,6 +85,8 @@ def assert_no_regression(
     report = suite.evaluate(cases, agent, trials=trials, concurrency=concurrency, timeout=timeout)
 
     if update or not exists:
+        if len(unprotected(report)) == report.n:
+            raise AssertionError(f"{NOTHING_WORKS}:\n{report.to_markdown()}")
         os.makedirs(os.path.dirname(baseline) or ".", exist_ok=True)
         report.save(baseline)
         return report

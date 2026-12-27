@@ -12,7 +12,7 @@ A baseline is a saved run of a version you trust. keel compares each case and ea
 
 Under a change is the line keel prints for it. Change 0.05 with `--threshold`. If you run each case more than once, keel compares [pass counts](/docs/trials) instead of scores.
 
-A case that already failed can keep failing. You can gate an agent that is only right most of the time.
+A case that already failed can keep failing. You can gate an agent that is only right most of the time. If no case works, keel does not save the run, because nothing could ever do worse.
 
 A case or check you add has nothing to compare to until you update the baseline. keel names it, so you know what is not protected yet.
 

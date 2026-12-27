@@ -33,7 +33,7 @@ from dataclasses import replace
 from typing import Any, NoReturn
 
 from . import __version__, demo
-from .baseline import Diff, check_power, compare, trials_in
+from .baseline import NOTHING_WORKS, Diff, check_power, compare, some, trials_in, unprotected
 from .core import Case
 from .report import Report, one_line, printable
 
@@ -137,7 +137,9 @@ def _run(args) -> int:
     diff = None
     if baseline:
         diff = compare(baseline, report, threshold=args.threshold, alpha=args.alpha)
-    elif saves:
+    failing = unprotected(report) if saves else []
+    useless = saves and len(failing) == report.n
+    if saves and not useless:
         _save(report, path)
 
     if args.json:
@@ -153,11 +155,15 @@ def _run(args) -> int:
                 print("next: fix the agent, or accept this run with --update-baseline")
             elif diff.added:
                 print("next: add it to the baseline with --update-baseline")
-        elif saves:
+        elif saves and not useless:
             print(f"baseline {'updated' if exists else 'created'}: {path}")
+            if failing:
+                print(f"already failing, so not protected: {some(failing)}")
             print("next: commit it. Later runs are compared to it")
-        elif not (args.case or args.save or args.markdown):
+        elif not (saves or args.case or args.save or args.markdown):
             print("next: save this run as the baseline with --update-baseline")
+    if useless:
+        raise CannotRun(NOTHING_WORKS)
     return 0 if diff is None or diff.ok else 1
 
 

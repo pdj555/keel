@@ -57,6 +57,7 @@ def test_no_regression_passes_when_stable(tmp_path):
 
 def test_update_flag_rewrites_baseline(tmp_path):
     suite, cases = make()
+    cases.append(keel.Case("idea", expected="i"))  # both agents get this one right
     base = tmp_path / "b.json"
     keel.assert_no_regression(suite, cases, good, str(base))
     # bad becomes the new accepted baseline when update=True (no raise)
@@ -113,3 +114,9 @@ def test_a_new_case_is_a_warning(tmp_path):
 def test_too_few_trials_stop_before_the_agent_is_called(tmp_path):
     with pytest.raises(ValueError, match="too few"):
         _gate(lambda q: pytest.fail("called"), tmp_path / "b.json", trials=2)
+
+
+def test_a_run_in_which_nothing_works_is_not_saved(tmp_path):
+    with pytest.raises(AssertionError, match="no case works"):
+        _gate(lambda q: 1 / 0, tmp_path / "b.json")
+    assert not (tmp_path / "b.json").exists()

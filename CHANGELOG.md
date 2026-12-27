@@ -14,6 +14,8 @@ All notable changes to keel are documented here. Format loosely follows
 - A baseline path can be a `pathlib.Path`.
 
 ### Changed
+- A run in which no case works is not saved as the baseline. A forgotten API key used to save one that any broken agent would pass.
+- Saving a baseline names the cases that already fail in it, because nothing protects them.
 - `assert_no_regression` fails in CI when there is no baseline. It used to save one there and pass, every time.
 - Two trials are refused, because even a case that breaks completely can't be shown to have changed.
 - With trials, a case that breaks in a steady suite is caught sooner. At 10 trials, a fall from 95% to 50% is caught 63% of the time, up from 45%. The false-alarm limit has not changed.
@@ -22,6 +24,7 @@ All notable changes to keel are documented here. Format loosely follows
 - The Action exits 2, not 1, when the baseline is missing.
 
 ### Fixed
+- A judge is not called when the agent crashed.
 - A slow check, such as a judge, no longer holds up the other agent calls. Eight at once used to be judged one at a time, answers looked slow, and good ones were counted as timeouts.
 - A check keeps the name you gave it. One that returned a `CheckOutcome`, as a judge does, was reported under the outcome's name, so two judges were merged into `llm_judge`. If your baseline has `llm_judge` in it, save it again.
 - A judge's reply without a score from 0 to 1 is reported as that, with the reply. It looked like a score of 0.

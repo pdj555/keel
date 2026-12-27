@@ -446,3 +446,33 @@ def test_the_markdown_report_shows_the_answer_and_stays_one_table(tmp_path, monk
         r"| a\|b | ok | said: Call us \| any time ![x](http://example.com/x.png) `now` "
         r"| `Call us \| any time ![x](http://example.com/x.png) 'now'` |"
     ]
+
+
+def test_a_run_in_which_nothing_works_is_not_saved_as_the_baseline(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    suite, saved = tmp_path / "agent_suite.py", tmp_path / "agent_baseline.json"
+    suite.write_text(
+        "import keel\ndef agent(q): raise RuntimeError('401: invalid x-api-key')\n"
+        "suite = keel.Suite('s')\n"
+        "suite.check(lambda case, result: 'secret' not in result.text, name='safe')\n"
+        "cases = [keel.Case('a', name='a')]\n"
+    )
+    assert main(["run", "--update-baseline"]) == 2
+    out, err = capsys.readouterr()
+    assert "a: crashed: RuntimeError: 401: invalid x-api-key" in out and "commit it" not in out
+    assert err.startswith("keel: not saved as the baseline: no case works")
+    assert not saved.exists()
+
+    _suite(suite, "ok", "a")
+    assert main(["run", "--update-baseline"]) == 0
+    good = saved.read_text()
+    _suite(suite, "no", "a")
+    assert main(["run", "--update-baseline"]) == 2
+    assert saved.read_text() == good  # the one that worked is still there
+
+
+def test_saving_a_baseline_names_the_cases_nothing_protects(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _suite(tmp_path / "agent_suite.py", "ok", "a", "refund", check="case.name == 'a'")
+    assert main(["run", "--update-baseline"]) == 0
+    assert "\nalready failing, so not protected: refund\nnext: commit it" in capsys.readouterr().out

@@ -90,7 +90,7 @@ class Diff:
             head = f"FAIL: {count(len(self.regressions), 'regression')}"
         lines = [head] + [f"  {r}" for r in self.regressions]
         if self.added:
-            lines.append(f"not in the baseline, so not compared: {_some(self.added)}")
+            lines.append(f"not in the baseline, so not compared: {some(self.added)}")
         return "\n".join(lines)
 
     def to_markdown(self) -> str:
@@ -115,7 +115,7 @@ class Diff:
         return "\n".join(lines)
 
 
-def _some(items: list[str], most: int = 5) -> str:
+def some(items: list[str], most: int = 5) -> str:
     return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
 
 
@@ -192,6 +192,16 @@ def check_power(trials: int, alpha: float) -> None:
     if 1 < trials < fewest:
         # Even a case that goes from always passing to never passing would not fail the gate.
         raise ValueError(f"{trials} trials are too few to show that a case broke. Use {fewest} or more")
+
+
+def unprotected(report: Report) -> list[str]:
+    """The cases that already do as badly as they can. Against this run, nothing they do is worse."""
+    return [
+        label for label, runs in report.runs() if all(run.result.crashed or run.score == 0 for run in runs)
+    ]
+
+
+NOTHING_WORKS = "not saved as the baseline: no case works, so a broken agent could never do worse"
 
 
 def _load(baseline: Report | dict | str | os.PathLike[str]) -> Row:

@@ -86,7 +86,7 @@ def llm_judge(
     """Make a check that asks a model to score the answer.
 
     If the model raises or its reply has no readable score, the check fails with
-    a score of 0.
+    a score of 0. An agent that crashed is not judged, so it costs no model call.
 
     Args:
         model: Any function that takes a prompt and returns the reply. See
@@ -110,6 +110,8 @@ def llm_judge(
     builder = build_prompt or _default_prompt(rubric)
 
     def check(case: Case, result: Result) -> CheckOutcome:
+        if result.crashed:  # there is no answer to pay a model to read
+            return CheckOutcome(name, False, 0.0, weight, "not judged: the agent crashed")
         try:
             reply = model(builder(case, result))
         except Exception as exc:
