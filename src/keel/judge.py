@@ -57,6 +57,10 @@ def parse_score(text: Any) -> float:
 
     Takes the last `<score>X</score>`, or a reply that is only a number. Anything
     else scores 0, so an answer that quotes "score: 1.0" can't grade itself.
+
+    Example:
+        keel.parse_score("Clear and correct. <score>0.8</score>")  # 0.8
+        keel.parse_score("I would say 0.8")  # 0.0
     """
     text = str(text)
     tags = _SCORE.findall(text)
@@ -90,6 +94,15 @@ def llm_judge(
         passing: Lowest score that passes.
         build_prompt: Your own prompt, from `(case, result)`. Ask for
             `<score>X</score>`.
+
+    Example:
+        judge = keel.llm_judge(
+            keel.providers.anthropic(), rubric="Correct, and says where to click."
+        )
+
+        @suite.check(name="quality")
+        def quality(case, result):
+            return judge(case, result)
     """
     builder = build_prompt or _default_prompt(rubric)
 

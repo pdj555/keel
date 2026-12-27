@@ -87,6 +87,7 @@ class Suite:
     def __init__(self, name: str) -> None:
         self.name = name
         self.checks: list[_Check] = []
+        self._on_run: Callable[[], None] | None = None  # the CLI counts finished runs with this
 
     def check(self, fn: CheckFn | None = None, *, name: str | None = None, weight: float = 1.0):
         """Add a check. Use it as `@suite.check` or `@suite.check(name=..., weight=...)`.
@@ -99,6 +100,11 @@ class Suite:
             fn: The check function.
             name: Name in reports. Defaults to the function's name.
             weight: How much it counts toward the case's score.
+
+        Example:
+            @suite.check(name="no_brush_off", weight=2)
+            def helpful(case, result):
+                return keel.not_contains(result.text, ["contact support", "not sure"])
         """
 
         def wrap(f: CheckFn) -> CheckFn:
@@ -131,6 +137,10 @@ class Suite:
         Raises:
             ValueError: The suite has no checks, or a number is out of range.
             RuntimeError: Called inside an event loop. Use `aevaluate` there.
+
+        Example:
+            report = suite.evaluate(cases, agent, trials=10, concurrency=8, timeout=60)
+            report.pass_rate  # 1.0
         """
         if concurrency == 1 and timeout is None and not _is_async(agent):
             # The common local case needs no event loop or threads.
@@ -182,7 +192,10 @@ class Suite:
             raise ValueError(f"timeout must be positive, got {timeout!r}")
 
     def _judge(self, index: int, case: Case, trial: int, result: Result) -> CaseReport:
-        return CaseReport(case, result, [c.run(case, result) for c in self.checks], index, trial)
+        report = CaseReport(case, result, [c.run(case, result) for c in self.checks], index, trial)
+        if self._on_run:
+            self._on_run()
+        return report
 
 
 def _wants_recorder(agent: Callable) -> bool:

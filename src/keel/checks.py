@@ -30,6 +30,11 @@ def contains(text: str, needles: Iterable[str] | str, *, all_required: bool = Fa
         text: The text to search.
         needles: A string, or several.
         all_required: With several, require every one instead of any one.
+
+    Example:
+        keel.contains("Open Settings", "settings")  # True
+        keel.contains("Open Settings", ["settings", "billing"])  # True
+        keel.contains("Open Settings", ["settings", "billing"], all_required=True)  # False
     """
     if isinstance(needles, str):
         needles = [needles]
@@ -41,17 +46,39 @@ def contains(text: str, needles: Iterable[str] | str, *, all_required: bool = Fa
 
 
 def not_contains(text: str, banned: Iterable[str] | str) -> bool:
-    """True if the text contains none of the banned strings, ignoring case."""
+    """True if the text contains none of the banned strings, ignoring case.
+
+    Args:
+        text: The text to search.
+        banned: A string, or several.
+
+    Example:
+        keel.not_contains("Open Settings", ["contact support", "not sure"])  # True
+    """
     return not contains(text, banned, all_required=False)
 
 
 def regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool:
-    """True if the pattern matches anywhere in the text. Ignores case by default."""
+    r"""True if the pattern matches anywhere in the text. Ignores case by default.
+
+    Args:
+        text: The text to search.
+        pattern: A regular expression.
+        flags: Flags from `re`. Pass 0 to match case.
+
+    Example:
+        keel.regex("Order A-1042 shipped", r"[A-Z]-\d{4}")  # True
+    """
     return re.search(pattern, text or "", flags) is not None
 
 
 def is_json(text: str) -> bool:
-    """True if the text parses as JSON."""
+    """True if the text parses as JSON.
+
+    Example:
+        keel.is_json('{"total": 40}')  # True
+        keel.is_json("Total: 40")  # False
+    """
     try:
         json.loads(text)
         return True
@@ -79,10 +106,9 @@ def keyed_rows(
         Whether it passed, and why. Return it straight from a check.
 
     Example:
-        invoice = keel.Case(
-            "Extract the invoices",
-            expected={"A-1": {"total": 40}, "A-2": {"total": 75}},
-        )
+        expected = {"A-1": {"total": 40}, "A-2": {"total": 75}}
+        swapped = [{"id": "A-1", "total": 75}, {"id": "A-2", "total": 40}]
+        keel.keyed_rows(swapped, expected)  # (False, 'field total differs for A-1')
 
         @suite.check
         def right_rows(case, result):

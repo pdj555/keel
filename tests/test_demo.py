@@ -17,7 +17,8 @@ def test_keel_demo_exits_1_and_names_the_broken_case(capsys):
     assert main(["demo"]) == 1
     out = capsys.readouterr().out
     assert "FAIL: 1 regression" in out
-    assert "password-reset" in out
+    assert "password-reset  passes  fails" in out
+    assert "pass rate       50%     50%" in out
 
 
 def test_keel_demo_json_is_parseable_evidence(capsys):

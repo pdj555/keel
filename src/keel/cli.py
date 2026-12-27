@@ -1,11 +1,11 @@
 """keel command-line interface.
 
-    keel init                                 # write a starter suite
-    keel run suite.py                         # run it and name what failed
-    keel run suite.py --baseline base.json    # compare; exit 1 on a regression
-    keel run suite.py --case reset            # run one case and show the answer
-    keel diff before.json after.json          # compare two saved runs
-    keel demo                                 # see the gate catch a hidden regression
+    keel init                      # write agent_suite.py
+    keel run --update-baseline     # run it and save the result as the baseline
+    keel run                       # run it again and compare; exit 1 on a regression
+    keel run --case reset          # run one case and show the answer
+    keel diff before.json after.json    # compare two saved runs
+    keel demo                      # see the gate catch a hidden regression
 
 A suite file is any Python file that defines, at module level:
     suite  - a keel.Suite
@@ -20,19 +20,33 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import difflib
 import importlib.util
+import io
 import json
 import os
 import sys
 import textwrap
+import time
 import traceback
 from dataclasses import replace
-from typing import Any
+from typing import Any, NoReturn
 
 from . import __version__, demo
-from .baseline import Diff, check_trials, compare, trials_in
+from .baseline import Diff, compare, trials_in
 from .core import Case
 from .report import Report
+
+SUITE = "agent_suite.py"
+
+START = """\
+start here:
+  keel demo                   see it catch a failure the average hides
+  keel init                   write agent_suite.py
+  keel run --update-baseline  run it and save the baseline
+  keel run                    run it again and compare
+
+docs: https://keel.pdj.dev"""
 
 EXIT_CODES = """\
 exit codes:
@@ -76,52 +90,70 @@ class CannotRun(Exception):
 # ---- commands -------------------------------------------------------------
 def _init(args) -> int:
     if os.path.exists(args.path):
-        raise CannotRun(f"{args.path} already exists")
+        raise CannotRun(f"{args.path} already exists. Run it with `{_run_command(args.path)}`")
     _make_folder(args.path)
     with open(args.path, "x", encoding="utf-8") as f:
         f.write(STARTER)
     print(f"created {args.path}")
-    print(f"next: keel run {args.path} --baseline agent_baseline.json")
+    print(f"next: {_run_command(args.path)} --update-baseline")
     return 0
 
 
+def _run_command(path: str) -> str:
+    return "keel run" if path == SUITE else f"keel run {path}"
+
+
 def _run(args) -> int:
-    exists = bool(args.baseline) and os.path.exists(args.baseline)
+    path = args.baseline or _baseline_beside(args.path)
+    exists = os.path.exists(path) and not args.case  # one case is not compared
     if args.require_baseline and not exists:
-        raise CannotRun(f"no baseline at {args.baseline}; create one from a good version and commit it")
-    baseline = _read(args.baseline) if exists else None
+        raise CannotRun(f"no baseline at {path}. Save one from a good version with --update-baseline")
+    # Only a baseline you ask for is written. The one beside the suite is never created by surprise.
+    saves = args.update_baseline or (args.baseline and not exists)
+    baseline = _read(path) if exists else None
     trials = args.trials or (trials_in(baseline) if baseline else 1)
     if args.update_baseline:
         baseline = None  # nothing to compare against; this run replaces it
-    if baseline:
-        check_trials(trials_in(baseline), trials)  # before paying for the run
+    if baseline and trials != trials_in(baseline):  # say so before paying for the run
+        raise CannotRun(
+            f"{path} was saved with --trials {trials_in(baseline)}, not {trials}. "
+            "Drop --trials to match it, or add --update-baseline to replace it"
+        )
 
     # With --json, whatever the suite or agent prints goes to stderr.
     with contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext():
         suite, cases, agent = _load_suite(args.path)
         if args.case:
             cases = _pick(cases, args.case)
-        report = suite.evaluate(
-            cases, agent, trials=trials, concurrency=args.concurrency, timeout=args.timeout
-        )
+        with _progress(suite, len(cases) * trials):
+            report = suite.evaluate(
+                cases, agent, trials=trials, concurrency=args.concurrency, timeout=args.timeout
+            )
 
     if args.save:
         _save(report, args.save)
     diff = None
     if baseline:
         diff = compare(baseline, report, threshold=args.threshold, alpha=args.alpha)
-    elif args.baseline:
-        _save(report, args.baseline)
+    elif saves:
+        _save(report, path)
 
     if args.json:
         _print_json(report, diff)
     else:
         _print_report(report, args)
-        if diff:
-            print()
-            print(diff.to_markdown() if args.markdown else diff.summary())
-        elif args.baseline:
-            print(f"baseline {'updated' if exists else 'created'}: {args.baseline}")
+        if diff and args.markdown:
+            print("\n" + diff.to_markdown())
+        elif diff:
+            print(f"\ncompared to {path}")
+            _print_verdict(diff)
+            if not diff.ok:
+                print("next: fix the agent, or accept this run with --update-baseline")
+        elif saves:
+            print(f"baseline {'updated' if exists else 'created'}: {path}")
+            print("next: commit it. Later runs are compared to it")
+        elif not (args.case or args.save or args.markdown):
+            print("next: save this run as the baseline with --update-baseline")
     return 0 if diff is None or diff.ok else 1
 
 
@@ -129,13 +161,22 @@ def _diff(args) -> int:
     diff = compare(_read(args.before), _read(args.after), threshold=args.threshold, alpha=args.alpha)
     if args.json:
         print(json.dumps(diff.to_dict(), indent=2))
+    elif args.markdown:
+        print(diff.to_markdown())
     else:
-        print(diff.to_markdown() if args.markdown else diff.summary())
+        _print_verdict(diff)
     return 0 if diff.ok else 1
 
 
 # ---- files ----------------------------------------------------------------
+def _baseline_beside(suite: str) -> str:
+    """tests/agent_suite.py is compared to tests/agent_baseline.json."""
+    return os.path.splitext(suite)[0].removesuffix("_suite") + "_baseline.json"
+
+
 def _load_suite(path: str) -> tuple[Any, list[Case], Any]:
+    if path == SUITE and not os.path.exists(path):
+        raise CannotRun(f"no {SUITE} here. Write one with `keel init`, or name yours: `keel run my_suite.py`")
     if not os.path.isfile(path):
         raise CannotRun(f"suite file not found: {path}")
     spec = importlib.util.spec_from_file_location("keel_user_suite", path)
@@ -204,12 +245,82 @@ def _print_report(report: Report, args) -> None:
         print()
         print(report.to_markdown())
     else:
-        for label, check, detail in report.failures():
+        answers = {} if args.case else _answers(report)  # with --case the whole answer follows
+        failures = _failures(report)
+        for i, (label, check, detail) in enumerate(failures):
             print("  " + _failure(label, check, detail))
+            last = i + 1 == len(failures) or failures[i + 1][0] != label
+            if last and label in answers:
+                print("    answer: " + _one_line(answers[label]))
     if args.case:
         for run in report.cases:
             print(f"\n{run.case.name}")
-            print(textwrap.indent(run.result.error or run.result.text, "  "))
+            print(textwrap.indent(_printable(run.result.error or run.result.text), "  "))
+
+
+def _print_verdict(diff: Diff) -> None:
+    head, _, rest = diff.summary().partition("\n")
+    if _is_terminal(sys.stdout) and "NO_COLOR" not in os.environ:
+        head = f"\033[1;{32 if diff.ok else 31}m{head}\033[0m"
+    print(head + ("\n" + rest if rest else ""))
+
+
+def _answers(report: Report) -> dict[str, str]:
+    """The first answer that failed, for each case that has one."""
+    found: dict[str, str] = {}
+    for label, runs in report.runs():
+        for run in runs:
+            if not run.passed and not run.result.crashed:
+                found.setdefault(label, run.result.text)
+    return found
+
+
+def _printable(text: str) -> str:
+    """Agent output is untrusted: drop the control codes a terminal would act on."""
+    return "".join(c if c.isprintable() or c in "\n\t" else " " for c in text)
+
+
+def _one_line(text: str, width: int = 160) -> str:
+    text = " ".join(_printable(text).split())
+    return text[: width - 3] + "..." if len(text) > width else text or "(empty)"
+
+
+def _is_terminal(stream) -> bool:
+    legacy = os.name == "nt" and "WT_SESSION" not in os.environ  # an old Windows console prints the codes
+    return stream.isatty() and os.environ.get("TERM") != "dumb" and not legacy
+
+
+@contextlib.contextmanager
+def _progress(suite: Any, total: int):
+    """Count finished runs on stderr, for a person watching a terminal."""
+    if not _is_terminal(sys.stderr):
+        yield
+        return
+    done, shown = 0, time.monotonic()  # a run that ends at once shows nothing
+
+    def count() -> None:
+        nonlocal done, shown
+        done += 1
+        if time.monotonic() - shown > 0.2:
+            shown = time.monotonic()
+            print(f"\r\033[K{done} of {total}", end="", file=sys.stderr, flush=True)
+
+    suite._on_run = count
+    try:
+        yield
+    finally:
+        suite._on_run = None
+        print("\r\033[K", end="", file=sys.stderr, flush=True)
+
+
+def _failures(report: Report) -> list[tuple[str, str, str]]:
+    """`report.failures()`, with one row for a crash. Its checks judged an empty answer."""
+    crashed = {}
+    for label, runs in report.runs():
+        if len(runs) == 1 and runs[0].result.error:
+            crashed[label] = "crashed: " + runs[0].result.error.splitlines()[-1]
+    rows = [(c, "crash", crashed[c]) if c in crashed else (c, k, d) for c, k, d in report.failures()]
+    return list(dict.fromkeys(rows))
 
 
 def _failure(label: str, check: str, detail: str) -> str:
@@ -222,7 +333,10 @@ def _failure(label: str, check: str, detail: str) -> str:
 
 
 def _print_json(report: Report, diff: Diff | None) -> None:
-    failures = [{"case": c, "check": k, "detail": d} for c, k, d in report.failures()]
+    answers = _answers(report)
+    failures = [
+        {"case": c, "check": k, "detail": d, "answer": answers.get(c)} for c, k, d in report.failures()
+    ]
     facts = {
         "ok": diff is None or diff.ok,
         "diff": diff.to_dict() if diff else None,
@@ -233,48 +347,71 @@ def _print_json(report: Report, diff: Diff | None) -> None:
 
 
 # ---- arguments ------------------------------------------------------------
-def _positive(text: str) -> int:
-    value = int(text)
-    if value < 1:
-        raise argparse.ArgumentTypeError("must be a positive integer")
-    return value
+class _Help(argparse.RawDescriptionHelpFormatter):
+    def _format_action(self, action: argparse.Action) -> str:
+        text = super()._format_action(action)
+        if isinstance(action, argparse._SubParsersAction):
+            # Drop the line that says only "<command>", and the indent the list has because of it.
+            text = textwrap.indent(textwrap.dedent(text.split("\n", 1)[1]), "  ")
+        return text
 
 
-def _seconds(text: str) -> float:
-    value = float(text)
-    if not value > 0:
-        raise argparse.ArgumentTypeError("must be a positive number of seconds")
-    return value
+class _Parser(argparse.ArgumentParser):
+    """Says what is wrong in one line, and what you may have meant."""
+
+    examples: tuple[tuple[str, str], ...] = ()
+
+    def error(self, message: str) -> NoReturn:
+        self.exit(2, f"{self.prog}: {message}\nsee `{self.prog} --help`\n")
+
+    def unknown(self, kind: str, word: str, known: list[str]) -> NoReturn:
+        close = difflib.get_close_matches(word, known, 1)
+        if close:
+            self.exit(2, f"{self.prog}: no {kind} {word}. Did you mean {close[0]}?\n")
+        self.error(f"no {kind} {word}")
 
 
-def _threshold(text: str) -> float:
-    value = float(text)
-    if not 0 <= value <= 1:
-        raise argparse.ArgumentTypeError("must be from 0 to 1")
-    return value
+def _number(kind: type, ok, says: str):
+    def parse(text: str):
+        try:
+            value = kind(text)
+        except ValueError:
+            value = None
+        if value is None or not ok(value):
+            raise argparse.ArgumentTypeError(f"must be {says}, not {text!r}")
+        return value
+
+    return parse
 
 
-def _alpha(text: str) -> float:
-    value = float(text)
-    if not 0 < value < 1:
-        raise argparse.ArgumentTypeError("must be between 0 and 1")
-    return value
+_positive = _number(int, lambda n: n >= 1, "a whole number above 0")
+_seconds = _number(float, lambda n: n > 0, "a number of seconds above 0")
+_threshold = _number(float, lambda n: 0 <= n <= 1, "from 0 to 1")
+_alpha = _number(float, lambda n: 0 < n < 1, "between 0 and 1")
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> _Parser:
     """The whole command line. The docs build their CLI reference from it."""
-    parser = argparse.ArgumentParser(prog="keel", description="Regression gate for LLM agents.")
+    parser = _Parser(
+        prog="keel",
+        description="Fail the build when one case breaks, even if the average holds.",
+        epilog=START,
+        formatter_class=_Help,
+    )
     parser.add_argument("--version", action="version", version=f"keel {__version__}")
     commands = parser.add_subparsers(dest="cmd", title="commands", metavar="<command>")
 
-    def command(name: str, text: str, run, epilog: str | None = EXIT_CODES) -> argparse.ArgumentParser:
+    def command(name: str, text: str, run, *examples: tuple[str, str], codes: str = EXIT_CODES) -> _Parser:
+        width = max((len(line) for line, _ in examples), default=0)
+        shown = "".join(f"  {line:<{width}}  {what}\n" for line, what in examples)
         sub = commands.add_parser(
             name,
             help=text,
             description=text[0].upper() + text[1:] + ".",
-            epilog=epilog,
-            formatter_class=argparse.RawDescriptionHelpFormatter,
+            epilog="\n".join(filter(None, [shown and f"examples:\n{shown}", codes])),
+            formatter_class=_Help,
         )
+        sub.examples = examples
         sub.set_defaults(run=run)
         return sub
 
@@ -297,24 +434,46 @@ def build_parser() -> argparse.ArgumentParser:
         output.add_argument("--markdown", action="store_true", help="print the full report as Markdown")
         output.add_argument("--json", action="store_true", help="print the result as JSON and nothing else")
 
-    init = command("init", "write a starter suite", _init, epilog=None)
-    init.add_argument(
-        "path", nargs="?", default="agent_suite.py", help="file to create (default: agent_suite.py)"
+    init = command(
+        "init",
+        "write a starter suite",
+        _init,
+        ("keel init", f"write {SUITE}"),
+        ("keel init tests/support_suite.py", "write it somewhere else"),
+        codes="",
     )
+    init.add_argument("path", nargs="?", default=SUITE, help=f"file to create (default: {SUITE})")
 
-    run = command("run", "run a suite, and compare it to a baseline if you give one", _run)
-    run.add_argument("path", help="Python file that defines suite, cases and agent")
-    run.add_argument(
-        "--baseline", metavar="FILE", help="saved run to compare against; created if it does not exist"
+    run = command(
+        "run",
+        "run a suite, and compare it to its baseline",
+        _run,
+        ("keel run --update-baseline", "run the suite and save the baseline"),
+        ("keel run", "run it again and compare"),
+        ("keel run --case reset", "run one case and show the whole answer"),
+        ("keel run --trials 10 --concurrency 8", "run each case ten times, eight at once"),
+        ("keel run --require-baseline", "in CI, fail if there is no baseline"),
     )
-    run.add_argument("--require-baseline", action="store_true", help="fail if the baseline does not exist")
-    run.add_argument("--update-baseline", action="store_true", help="replace the baseline with this run")
+    run.add_argument(
+        "path",
+        nargs="?",
+        default=SUITE,
+        help=f"Python file that defines suite, cases and agent (default: {SUITE})",
+    )
+    run.add_argument(
+        "--baseline",
+        metavar="FILE",
+        help="saved run to compare to (default: the one beside the suite, such as agent_baseline.json); "
+        "created if you name one that does not exist",
+    )
+    run.add_argument("--require-baseline", action="store_true", help="fail if there is no baseline")
+    run.add_argument("--update-baseline", action="store_true", help="save this run as the baseline")
     run.add_argument("--save", metavar="FILE", help="also save this run, for keel diff")
     run.add_argument(
         "--case",
         action="append",
         metavar="NAME",
-        help="run only this case and print the agent's answer; repeat for more",
+        help="run only this case and print the whole answer; repeat for more",
     )
     run.add_argument(
         "--trials",
@@ -330,8 +489,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gate_options(run)
 
-    diff = command("diff", "compare two saved runs without calling the agent", _diff)
-    diff.add_argument("before", help="saved run to compare against")
+    diff = command(
+        "diff",
+        "compare two saved runs without calling the agent",
+        _diff,
+        ("keel run --save before.json", "save a run on one version"),
+        ("keel run --save after.json", "save a run on another"),
+        ("keel diff before.json after.json", "compare them"),
+    )
+    diff.add_argument("before", help="saved run to compare to")
     diff.add_argument("after", help="saved run to judge")
     gate_options(diff)
 
@@ -339,21 +505,37 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _parse(parser: _Parser, argv: list[str]) -> argparse.Namespace:
+    commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
+    if argv and not argv[0].startswith("-") and argv[0] not in commands:
+        parser.unknown("command", argv[0], list(commands))
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        sub = commands.get(args.cmd, parser)
+        if extra[0].startswith("-"):
+            sub.unknown("option", extra[0].split("=")[0], list(sub._option_string_actions))
+        sub.error(f"unexpected argument {extra[0]}")
+    if args.cmd == "run" and args.case and (args.baseline or args.require_baseline or args.update_baseline):
+        commands["run"].error("--case runs part of the suite, so it can't be used with a baseline")
+    return args
+
+
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # an answer may hold what this terminal can't encode
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = _parse(parser, sys.argv[1:] if argv is None else argv)
     if args.cmd is None:
         parser.print_help()
         return 2
-    if args.cmd == "run":
-        if not args.baseline and (args.require_baseline or args.update_baseline):
-            parser.error("--require-baseline and --update-baseline need --baseline")
-        if args.baseline and args.case:
-            parser.error("--case runs part of the suite, so it can't be compared to a baseline")
     try:
         return args.run(args)
     except (CannotRun, ValueError) as exc:
         print(f"keel: {exc}", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("keel: stopped", file=sys.stderr)
+        return 130
     except Exception:  # still not a regression
         traceback.print_exc()
     return 2

@@ -23,6 +23,10 @@ class CaseReport:
         outcomes: What each check decided.
         index: The case's position in the suite.
         trial: Which run of the case this is, from 0.
+
+    Example:
+        report = suite.evaluate(cases, agent)
+        slow = [run.case.name for run in report.cases if run.result.latency_ms > 5000]
     """
 
     case: Case
@@ -50,6 +54,11 @@ class Report:
     Attributes:
         suite: Name of the suite.
         cases: One `CaseReport` per run, in case order.
+
+    Example:
+        report = suite.evaluate(cases, agent)
+        report.summary()  # 'my-agent: 2 of 2 cases pass (score 1.00)'
+        report.failures()  # []
     """
 
     suite: str

@@ -34,6 +34,13 @@ class Diff:
         regressions: One line for each thing that got worse.
         improvements: One line for each thing that got better.
         alpha: The false-alarm rate allowed, or None without trials.
+
+    Example:
+        before = suite.evaluate(cases, agent)
+        after = suite.evaluate(cases, lambda query: "Open Settings to reset password.")
+        diff = keel.compare(before, after)
+        diff.ok  # False
+        diff.regressions  # ['cancel: on_topic broke']
     """
 
     threshold: float
@@ -134,7 +141,9 @@ def compare(
     removed, pairs = _match(base, curr)
     sampled = any(row.get("trials", 1) > 1 for row in base.get("cases", []) + curr.get("cases", []))
     worse, better = (_by_count if sampled else _by_run)(pairs, threshold, alpha)
-    if not sampled and curr.get("score", 0.0) - base.get("score", 0.0) < -threshold - _EPS:
+    # A case that broke already says why the score fell. Only report the score when nothing else does.
+    dropped = curr.get("score", 0.0) - base.get("score", 0.0) < -threshold - _EPS
+    if dropped and not (sampled or removed or worse):
         worse.append(f"overall score: {base.get('score', 0.0):.2f} -> {curr.get('score', 0.0):.2f}")
     return Diff(
         threshold=threshold,
@@ -151,12 +160,16 @@ def trials_in(run: Row) -> int:
     return max((case.get("trials", 1) for case in run.get("cases", [])), default=1)
 
 
+def _times(n: int) -> str:
+    return "once" if n == 1 else f"{n} times"
+
+
 def check_trials(before: int, after: int) -> None:
     if before != after:
         # 4/5 against 0/1 is not significant, so a mismatch would hide breaks.
         raise ValueError(
-            f"baseline ran {before} trial(s) per case, this run {after}; "
-            "run with the same trials or update the baseline"
+            f"the baseline ran each case {_times(before)} and this run {_times(after)}; "
+            "use the same trials or update the baseline"
         )
 
 
@@ -286,6 +299,8 @@ def _by_count(
             if p > level:
                 continue
             if b is None or c is None:
+                if found:  # a case already says so
+                    continue
                 kb = sum(k - x for x, _, k, _ in group)
                 nb = sum(t - n for _, n, _, t in group)
                 ka, na = sum(s[0] for s in group), sum(s[1] for s in group)

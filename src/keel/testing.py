@@ -64,6 +64,10 @@ def assert_no_regression(
 
     Raises:
         AssertionError: Something regressed. The message says what.
+
+    Example:
+        def test_agent_did_not_regress():
+            keel.assert_no_regression(suite, cases, agent, "agent_baseline.json", trials=10)
     """
     if update is None:
         update = os.environ.get("KEEL_UPDATE_BASELINE", "") not in ("", "0", "false", "False")

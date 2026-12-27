@@ -28,6 +28,9 @@ class Case:
             unnamed case is matched by position.
         expected: What a good answer contains. Only your checks read it.
         meta: Anything else your checks need.
+
+    Example:
+        keel.Case("How do I reset my password?", name="reset", expected="reset password")
     """
 
     input: Any
@@ -72,6 +75,11 @@ class Result:
         latency_ms: How long the call took, in milliseconds.
         tokens: Total tokens logged.
         error: The traceback if the agent raised or timed out, else None.
+
+    Example:
+        result = keel.Result("Open Settings.", tokens=900)
+        result.text  # 'Open Settings.'
+        result.crashed  # False
     """
 
     output: Any = None
