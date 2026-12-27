@@ -56,9 +56,9 @@ The first run saves the baseline and passes, so commit the file it writes. To ac
 ## Anywhere else
 
 ```bash
-keel run agent_suite.py --baseline agent_baseline.json --require-baseline
+keel run --require-baseline
 ```
 
-Without `--require-baseline`, a mistyped path creates a new baseline and passes.
+Without `--require-baseline`, a run that finds no baseline has nothing to compare to, and passes.
 
 <ExitCodes />

@@ -7,7 +7,7 @@ order: 7
 import CommandLine from "../components/CommandLine.astro";
 import ExitCodes from "../components/ExitCodes.astro";
 
-`python -m keel` does the same as `keel`.
+With no path, keel runs `agent_suite.py` and compares it to the baseline beside it. `python -m keel` works too.
 
 <CommandLine />
 
@@ -15,11 +15,15 @@ import ExitCodes from "../components/ExitCodes.astro";
 
 <ExitCodes />
 
+## Color
+
+The verdict is in color on a terminal. Set `NO_COLOR` to turn that off.
+
 ## JSON
 
 With `--json`, only the result goes to stdout. Anything your suite prints goes to stderr. `ok` is false exactly when the exit code is 1.
 
-{/* run: keel init && keel run agent_suite.py --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run agent_suite.py --save after.json */}
+{/* run: keel init && keel run --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run --save after.json */}
 
 ```console
 $ keel diff before.json after.json --json
@@ -30,8 +34,7 @@ $ keel diff before.json after.json --json
   "threshold": 0.05,
   "alpha": null,
   "regressions": [
-    "reset: on_topic broke",
-    "overall score: 1.00 -> 0.50"
+    "reset: on_topic broke"
   ],
   "improvements": []
 }
@@ -43,5 +46,5 @@ $ keel diff before.json after.json --json
 | --- | --- |
 | `ok` | Whether the gate passed |
 | `diff` | The object above, or `null` without a baseline |
-| `failures` | `case`, `check` and `detail` for every failed check |
+| `failures` | `case`, `check`, `detail` and `answer` for every failed check |
 | `run` | The run, as [saved in a baseline](/baselines#what-is-in-the-file) |

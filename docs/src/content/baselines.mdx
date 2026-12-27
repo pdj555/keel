@@ -10,31 +10,32 @@ A baseline is a saved run of a version you trust. keel compares each case and ea
 
 <Rules />
 
-Change 0.05 with `--threshold`. If you run each case more than once, keel compares [pass counts](/trials) instead of scores.
+Under each change that fails the build is the line keel prints. Change 0.05 with `--threshold`. If you run each case more than once, keel compares [pass counts](/trials) instead of scores.
 
 A case that already failed can keep failing. You can gate an agent that is only right most of the time.
 
-A case you add is not compared until you update the baseline. It still counts toward the overall score, and a drop of more than 0.05 there also fails the build.
+A case you add is not compared until you update the baseline. It still counts toward the overall score. If that drops by more than 0.05 and no case explains it, the build fails.
 
 ## Update it
 
 When a change is intended, replace the baseline and commit it with the code.
 
 ```bash
-keel run agent_suite.py --baseline agent_baseline.json --update-baseline
+keel run --update-baseline
 ```
+
+keel looks for the baseline beside the suite. `tests/support_suite.py` is compared to `tests/support_baseline.json`. To keep it somewhere else, name it with `--baseline`.
 
 ## Compare any two runs
 
-Save a run on each version, then compare the files. The agent is not called again.
+Save a run on each version with `keel run --save`, then compare the files. The agent is not called again.
 
-{/* run: keel init && keel run agent_suite.py --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run agent_suite.py --save after.json */}
+{/* run: keel init && keel run --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run --save after.json */}
 
 ```console
 $ keel diff before.json after.json
-FAIL: 2 regressions
+FAIL: 1 regression
   reset: on_topic broke
-  overall score: 1.00 -> 0.50
 ```
 
 ## What is in the file

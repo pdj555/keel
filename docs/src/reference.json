@@ -9,7 +9,7 @@
    },
    "rate": 0.0,
    "ok": false,
-   "says": "FAIL: 2 regressions\n  password-reset: on_topic broke\n  overall score: 0.50 -> 0.00"
+   "says": "FAIL: 1 regression\n  password-reset: on_topic broke"
   },
   {
    "now": {
@@ -71,8 +71,7 @@
    "now": null,
    "ok": false,
    "says": [
-    "reset: crashed",
-    "overall score: 1.00 -> 0.90"
+    "reset: crashed"
    ]
   },
   {
@@ -169,6 +168,16 @@
     "name": "init",
     "usage": "keel init [path]",
     "about": "Write a starter suite.",
+    "examples": [
+     [
+      "keel init",
+      "write agent_suite.py"
+     ],
+     [
+      "keel init tests/support_suite.py",
+      "write it somewhere else"
+     ]
+    ],
     "options": [
      {
       "flag": "path",
@@ -178,24 +187,46 @@
    },
    {
     "name": "run",
-    "usage": "keel run <path> [options]",
-    "about": "Run a suite, and compare it to a baseline if you give one.",
+    "usage": "keel run [path] [options]",
+    "about": "Run a suite, and compare it to its baseline.",
+    "examples": [
+     [
+      "keel run --update-baseline",
+      "run the suite and save the baseline"
+     ],
+     [
+      "keel run",
+      "run it again and compare"
+     ],
+     [
+      "keel run --case reset",
+      "run one case and show the whole answer"
+     ],
+     [
+      "keel run --trials 10 --concurrency 8",
+      "run each case ten times, eight at once"
+     ],
+     [
+      "keel run --require-baseline",
+      "in CI, fail if there is no baseline"
+     ]
+    ],
     "options": [
      {
       "flag": "path",
-      "help": "Python file that defines suite, cases and agent"
+      "help": "Python file that defines suite, cases and agent (default: agent_suite.py)"
      },
      {
       "flag": "--baseline FILE",
-      "help": "saved run to compare against; created if it does not exist"
+      "help": "saved run to compare to (default: the one beside the suite, such as agent_baseline.json); created if you name one that does not exist"
      },
      {
       "flag": "--require-baseline",
-      "help": "fail if the baseline does not exist"
+      "help": "fail if there is no baseline"
      },
      {
       "flag": "--update-baseline",
-      "help": "replace the baseline with this run"
+      "help": "save this run as the baseline"
      },
      {
       "flag": "--save FILE",
@@ -203,7 +234,7 @@
      },
      {
       "flag": "--case NAME",
-      "help": "run only this case and print the agent's answer; repeat for more"
+      "help": "run only this case and print the whole answer; repeat for more"
      },
      {
       "flag": "--trials N",
@@ -239,10 +270,24 @@
     "name": "diff",
     "usage": "keel diff <before> <after> [options]",
     "about": "Compare two saved runs without calling the agent.",
+    "examples": [
+     [
+      "keel run --save before.json",
+      "save a run on one version"
+     ],
+     [
+      "keel run --save after.json",
+      "save a run on another"
+     ],
+     [
+      "keel diff before.json after.json",
+      "compare them"
+     ]
+    ],
     "options": [
      {
       "flag": "before",
-      "help": "saved run to compare against"
+      "help": "saved run to compare to"
      },
      {
       "flag": "after",
@@ -270,6 +315,7 @@
     "name": "demo",
     "usage": "keel demo [options]",
     "about": "See the gate catch a regression the average hides.",
+    "examples": [],
     "options": [
      {
       "flag": "--json",
@@ -337,7 +383,7 @@
   {
    "name": "python-version",
    "about": "Python used to run the suite.",
-   "default": "3.12"
+   "default": "3.14"
   },
   {
    "name": "extra-requirements",
@@ -349,6 +395,7 @@
   {
    "title": "Run",
    "id": "run",
+   "about": "",
    "entries": [
     {
      "name": "Suite",
@@ -370,7 +417,8 @@
         "fn": "The check function.",
         "name": "Name in reports. Defaults to the function's name.",
         "weight": "How much it counts toward the case's score."
-       }
+       },
+       "example": "@suite.check(name=\"no_brush_off\", weight=2)\ndef helpful(case, result):\n    return keel.not_contains(result.text, [\"contact support\", \"not sure\"])"
       },
       {
        "name": "evaluate",
@@ -388,7 +436,8 @@
        "raises": {
         "ValueError": "The suite has no checks, or a number is out of range.",
         "RuntimeError": "Called inside an event loop. Use `aevaluate` there."
-       }
+       },
+       "example": "report = suite.evaluate(cases, agent, trials=10, concurrency=8, timeout=60)\nreport.pass_rate  # 1.0"
       },
       {
        "name": "aevaluate",
@@ -411,6 +460,7 @@
       "expected": "What a good answer contains. Only your checks read it.",
       "meta": "Anything else your checks need."
      },
+     "example": "keel.Case(\"How do I reset my password?\", name=\"reset\", expected=\"reset password\")",
      "signature": "keel.Case(\n    input: Any,\n    name: str = \"\",\n    expected: Any = None,\n    meta: dict = ...,\n)",
      "members": [
       {
@@ -427,6 +477,7 @@
   {
    "title": "Inside a check",
    "id": "inside-a-check",
+   "about": "",
    "entries": [
     {
      "name": "Result",
@@ -442,6 +493,7 @@
       "tokens": "Total tokens logged.",
       "error": "The traceback if the agent raised or timed out, else None."
      },
+     "example": "result = keel.Result(\"Open Settings.\", tokens=900)\nresult.text  # 'Open Settings.'\nresult.crashed  # False",
      "signature": "keel.Result(\n    output: Any = None,\n    steps: list[Step] = ...,\n    latency_ms: float = 0.0,\n    tokens: int = 0,\n    error: str | None = None,\n)",
      "members": [
       {
@@ -545,6 +597,7 @@
   {
    "title": "Ready-made checks",
    "id": "ready-made-checks",
+   "about": "Call these inside your own check and return what they return.",
    "entries": [
     {
      "name": "contains",
@@ -557,6 +610,7 @@
       "needles": "A string, or several.",
       "all_required": "With several, require every one instead of any one."
      },
+     "example": "keel.contains(\"Open Settings\", \"settings\")  # True\nkeel.contains(\"Open Settings\", [\"settings\", \"billing\"])  # True\nkeel.contains(\"Open Settings\", [\"settings\", \"billing\"], all_required=True)  # False",
      "signature": "keel.contains(\n    text: str,\n    needles: Iterable[str] | str,\n    *,\n    all_required: bool = False,\n) -> bool"
     },
     {
@@ -565,6 +619,11 @@
      "text": [
       "True if the text contains none of the banned strings, ignoring case."
      ],
+     "about": {
+      "text": "The text to search.",
+      "banned": "A string, or several."
+     },
+     "example": "keel.not_contains(\"Open Settings\", [\"contact support\", \"not sure\"])  # True",
      "signature": "keel.not_contains(text: str, banned: Iterable[str] | str) -> bool"
     },
     {
@@ -573,6 +632,12 @@
      "text": [
       "True if the pattern matches anywhere in the text. Ignores case by default."
      ],
+     "about": {
+      "text": "The text to search.",
+      "pattern": "A regular expression.",
+      "flags": "Flags from `re`. Pass 0 to match case."
+     },
+     "example": "keel.regex(\"Order A-1042 shipped\", r\"[A-Z]-\\d{4}\")  # True",
      "signature": "keel.regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool"
     },
     {
@@ -581,6 +646,7 @@
      "text": [
       "True if the text parses as JSON."
      ],
+     "example": "keel.is_json('{\"total\": 40}')  # True\nkeel.is_json(\"Total: 40\")  # False",
      "signature": "keel.is_json(text: str) -> bool"
     },
     {
@@ -596,7 +662,7 @@
       "key": "The field that holds the ID."
      },
      "returns": "Whether it passed, and why. Return it straight from a check.",
-     "example": "invoice = keel.Case(\n    \"Extract the invoices\",\n    expected={\"A-1\": {\"total\": 40}, \"A-2\": {\"total\": 75}},\n)\n\n@suite.check\ndef right_rows(case, result):\n    return keel.keyed_rows(json.loads(result.text), case.expected)",
+     "example": "expected = {\"A-1\": {\"total\": 40}, \"A-2\": {\"total\": 75}}\nswapped = [{\"id\": \"A-1\", \"total\": 75}, {\"id\": \"A-2\", \"total\": 40}]\nkeel.keyed_rows(swapped, expected)  # (False, 'field total differs for A-1')\n\n@suite.check\ndef right_rows(case, result):\n    return keel.keyed_rows(json.loads(result.text), case.expected)",
      "signature": "keel.keyed_rows(\n    rows: object,\n    expected: Mapping[str, Mapping[str, object]],\n    *,\n    key: str = \"id\",\n) -> tuple[bool, str]"
     }
    ]
@@ -604,6 +670,7 @@
   {
    "title": "Results",
    "id": "results",
+   "about": "",
    "entries": [
     {
      "name": "Report",
@@ -615,6 +682,7 @@
       "suite": "Name of the suite.",
       "cases": "One `CaseReport` per run, in case order."
      },
+     "example": "report = suite.evaluate(cases, agent)\nreport.summary()  # 'my-agent: 2 of 2 cases pass (score 1.00)'\nreport.failures()  # []",
      "signature": "keel.Report(suite: str, cases: list[CaseReport] = ...)",
      "members": [
       {
@@ -724,6 +792,7 @@
       "index": "The case's position in the suite.",
       "trial": "Which run of the case this is, from 0."
      },
+     "example": "report = suite.evaluate(cases, agent)\nslow = [run.case.name for run in report.cases if run.result.latency_ms > 5000]",
      "signature": "keel.CaseReport(\n    case: Case,\n    result: Result,\n    outcomes: list[CheckOutcome],\n    index: int | None = None,\n    trial: int = 0,\n)",
      "members": [
       {
@@ -747,6 +816,7 @@
   {
    "title": "Compare two runs",
    "id": "compare-two-runs",
+   "about": "",
    "entries": [
     {
      "name": "compare",
@@ -781,6 +851,7 @@
       "improvements": "One line for each thing that got better.",
       "alpha": "The false-alarm rate allowed, or None without trials."
      },
+     "example": "before = suite.evaluate(cases, agent)\nafter = suite.evaluate(cases, lambda query: \"Open Settings to reset password.\")\ndiff = keel.compare(before, after)\ndiff.ok  # False\ndiff.regressions  # ['cancel: on_topic broke']",
      "signature": "keel.Diff(\n    threshold: float,\n    score_before: float,\n    score_after: float,\n    regressions: list[str] = ...,\n    improvements: list[str] = ...,\n    alpha: float | None = None,\n)",
      "members": [
       {
@@ -842,6 +913,7 @@
      "raises": {
       "AssertionError": "Something regressed. The message says what."
      },
+     "example": "def test_agent_did_not_regress():\n    keel.assert_no_regression(suite, cases, agent, \"agent_baseline.json\", trials=10)",
      "signature": "keel.assert_no_regression(\n    suite: Suite,\n    cases: Iterable[Case],\n    agent,\n    baseline: str,\n    *,\n    threshold: float = 0.05,\n    trials: int = 1,\n    alpha: float = 0.05,\n    concurrency: int = 1,\n    timeout: float | None = None,\n    update: bool | None = None,\n) -> Report"
     }
    ]
@@ -849,6 +921,7 @@
   {
    "title": "Judges",
    "id": "judges",
+   "about": "",
    "entries": [
     {
      "name": "llm_judge",
@@ -865,6 +938,7 @@
       "passing": "Lowest score that passes.",
       "build_prompt": "Your own prompt, from `(case, result)`. Ask for `<score>X</score>`."
      },
+     "example": "judge = keel.llm_judge(\n    keel.providers.anthropic(), rubric=\"Correct, and says where to click.\"\n)\n\n@suite.check(name=\"quality\")\ndef quality(case, result):\n    return judge(case, result)",
      "signature": "keel.llm_judge(\n    model: Model,\n    rubric: str,\n    *,\n    name: str = \"llm_judge\",\n    weight: float = 1.0,\n    passing: float = 0.7,\n    build_prompt: PromptBuilder | None = None,\n) -> Callable[[Case, Result], CheckOutcome]"
     },
     {
@@ -874,6 +948,7 @@
       "Read a score from 0 to 1 out of a judge's reply.",
       "Takes the last `<score>X</score>`, or a reply that is only a number. Anything else scores 0, so an answer that quotes \"score: 1.0\" can't grade itself."
      ],
+     "example": "keel.parse_score(\"Clear and correct. <score>0.8</score>\")  # 0.8\nkeel.parse_score(\"I would say 0.8\")  # 0.0",
      "signature": "keel.parse_score(text: Any) -> float"
     }
    ]
@@ -881,6 +956,7 @@
   {
    "title": "Providers",
    "id": "providers",
+   "about": "Each returns a `Model`, a function that takes a prompt and returns the reply. They need the vendor's package, which `keel-evals[all]` installs.",
    "entries": [
     {
      "name": "providers.anthropic",
@@ -903,6 +979,11 @@
      "text": [
       "OpenAI. Reads `OPENAI_API_KEY`."
      ],
+     "about": {
+      "model": "Model ID. Pin it in CI.",
+      "max_output_tokens": "Longest reply.",
+      "client": "Your own `openai.OpenAI` client."
+     },
      "signature": "keel.providers.openai(\n    model: str = \"gpt-6-luna\",\n    *,\n    max_output_tokens: int = 4000,\n    client: Any = None,\n) -> Model"
     },
     {
@@ -911,6 +992,11 @@
      "text": [
       "Grok, from xAI. Reads `XAI_API_KEY`."
      ],
+     "about": {
+      "model": "Model ID. Pin it in CI.",
+      "max_output_tokens": "Longest reply.",
+      "client": "Your own `openai.OpenAI` client."
+     },
      "signature": "keel.providers.xai(\n    model: str = \"grok-4.7\",\n    *,\n    max_output_tokens: int = 4000,\n    client: Any = None,\n) -> Model"
     },
     {
@@ -918,8 +1004,13 @@
      "id": "providers-openrouter",
      "text": [
       "Any model on OpenRouter, as `provider/model`. Reads `OPENROUTER_API_KEY`.",
-      "The default is an alias that moves when the provider ships a new model, which can move your scores. Pin a model ID in CI."
+      "The default is an alias that moves when the provider ships a new model, which can move your scores."
      ],
+     "about": {
+      "model": "Model ID. Pin it in CI.",
+      "max_output_tokens": "Longest reply.",
+      "client": "Your own `openai.OpenAI` client."
+     },
      "signature": "keel.providers.openrouter(\n    model: str = \"~x-ai/grok-latest\",\n    *,\n    max_output_tokens: int = 4000,\n    client: Any = None,\n) -> Model"
     },
     {
@@ -929,6 +1020,7 @@
       "Ask several models and use the median score.",
       "A reply without a readable score counts as 0. A model that raises is left out, and the panel raises only if every model did."
      ],
+     "example": "from keel.providers import anthropic, openai, panel\n\njudge = keel.llm_judge(panel(anthropic(), openai()), rubric=\"Correct and specific.\")",
      "signature": "keel.providers.panel(*models: Model) -> Model"
     },
     {

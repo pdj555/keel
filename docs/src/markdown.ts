@@ -24,8 +24,10 @@ function entry(e: Entry, level = "###"): string {
 const components: Record<string, () => string> = {
   Rules: () =>
     table(
-      ["What changed", "Baseline", "Now", "Build"],
-      reference.rules.map((r) => [r.what, amount(r.before), amount(r.now), r.ok ? "passes" : "fails"]),
+      ["What changed", "Baseline", "Now", "Build", "keel prints"],
+      reference.rules.map((r) => [
+        r.what, amount(r.before), amount(r.now), r.ok ? "passes" : "fails", r.says.map((line) => `\`${line}\``).join(", "),
+      ]),
     ),
   Falls: () =>
     reference.falls
@@ -45,15 +47,20 @@ const components: Record<string, () => string> = {
   CommandLine: () =>
     reference.cli.commands
       .map((c) =>
-        [`## keel ${c.name}`, c.about, fence("bash", c.usage), ...c.options.map((o) => `- \`${o.flag}\`: ${o.help}`)]
-          .join("\n\n")
-          .replace(/\n\n- /g, "\n- ")
-          .replace("```\n- ", "```\n\n- "),
+        [
+          `## keel ${c.name}`,
+          c.about,
+          fence("bash", c.usage),
+          c.examples.length > 0 && `Examples:\n\n${list(Object.fromEntries(c.examples))}`,
+          c.options.length > 0 && `Options:\n\n${list(Object.fromEntries(c.options.map((o) => [o.flag, o.help])))}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       )
       .join("\n\n"),
   Python: () =>
-    (reference.python as { title: string; entries: Entry[] }[])
-      .map((s) => [`## ${s.title}`, ...s.entries.map((e) => entry(e))].join("\n\n"))
+    (reference.python as { title: string; about: string; entries: Entry[] }[])
+      .map((s) => [`## ${s.title}`, s.about, ...s.entries.map((e) => entry(e))].filter(Boolean).join("\n\n"))
       .join("\n\n"),
 };
 

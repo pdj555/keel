@@ -10,7 +10,7 @@ type Entry = {
   name: string; id?: string; signature: string; text: string[];
   about?: About; raises?: About; returns?: string; example?: string; members?: Entry[];
 };
-const sections = reference.python as { title: string; id: string; entries: Entry[] }[];
+const sections = reference.python as { title: string; id: string; about: string; entries: Entry[] }[];
 // The first sentence is what the overview shows.
 const brief = (e: Entry) => e.text[0].match(/^.*?\.(?= [A-Z]|$)/)?.[0] ?? e.text[0];
 const lists = (e: Entry) => [
@@ -24,7 +24,7 @@ const lists = (e: Entry) => [
       <p class="group">{section.title}</p>
       <dl>
         {section.entries.map((entry) => (
-          <div><dt><a href={`#${entry.id}`}><code>{entry.name}</code></a></dt><dd><Text text={brief(entry)} /></dd></div>
+          <div><dt><a href={`#${entry.id}`}><code>{entry.name}</code></a></dt><dd><Text text={brief(entry)} plain /></dd></div>
         ))}
       </dl>
     </section>
@@ -33,15 +33,16 @@ const lists = (e: Entry) => [
 {sections.map((section) => (
   <section>
     <Heading id={section.id}>{section.title}</Heading>
+    {section.about && <p><Text text={section.about} /></p>}
     {section.entries.map((entry) => (
       <section class="entry">
         <h3 id={entry.id}><a href={`#${entry.id}`}>{entry.name}</a></h3>
         <Code code={entry.signature} lang="python" theme="css-variables" />
-        {entry.text.map((text) => <p><Text text={text} /></p>)}
+        {entry.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
         {lists(entry).map(({ label, items }) => items && (
           <dl aria-label={label} class={label.toLowerCase()}>
             {Object.entries(items).map(([name, text]) => (
-              <div><dt><code>{name}</code></dt><dd><Text text={text} /></dd></div>
+              <div><dt><code>{name}</code></dt><dd><Text text={text} within={entry.name} /></dd></div>
             ))}
           </dl>
         ))}
@@ -53,14 +54,15 @@ const lists = (e: Entry) => [
               <section class="member">
                 <h4 id={`${entry.id}-${member.name}`} class="hidden">{entry.name}.{member.name}</h4>
                 <Code code={member.signature} lang="python" theme="css-variables" />
-                {member.text.map((text) => <p><Text text={text} /></p>)}
+                {member.text.map((text) => <p><Text text={text} within={entry.name} /></p>)}
                 {lists(member).map(({ items }, i) => items && (
                   <dl aria-label={i ? "Raises" : "Parameters"} class={i ? "raises" : "parameters"}>
                     {Object.entries(items).map(([name, text]) => (
-                      <div><dt><code>{name}</code></dt><dd><Text text={text} /></dd></div>
+                      <div><dt><code>{name}</code></dt><dd><Text text={text} within={entry.name} /></dd></div>
                     ))}
                   </dl>
                 ))}
+                {member.example && <Code code={member.example} lang="python" theme="css-variables" transformers={[blocks]} />}
               </section>
             ))}
           </div>

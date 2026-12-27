@@ -8,7 +8,7 @@ order: 1
 Install keel beside your agent. It needs Python 3.10 or newer and nothing else.
 
 ```bash
-pip install "keel-evals @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
+pip install keel-evals
 ```
 
 ## Write a suite
@@ -16,7 +16,7 @@ pip install "keel-evals @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
 ```console
 $ keel init
 created agent_suite.py
-next: keel run agent_suite.py --baseline agent_baseline.json
+next: keel run --update-baseline
 ```
 
 The file holds the agent, the checks and the cases. It runs as it is, with scripted answers in place of a model.
@@ -53,52 +53,44 @@ cases = [
 Run it once on a version you trust.
 
 ```console
-$ keel run agent_suite.py --baseline agent_baseline.json
+$ keel run --update-baseline
 my-agent: 2 of 2 cases pass (score 1.00)
 baseline created: agent_baseline.json
+next: commit it. Later runs are compared to it
 ```
-
-Commit `agent_baseline.json`. Every later run is compared to it.
 
 ## Break something
 
-Change the reset answer to `Contact support.` and run the same command.
+Change the reset answer to `Contact support.` and run it again.
 
 {/* run: sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py */}
 
 ```console
-$ keel run agent_suite.py --baseline agent_baseline.json
+$ keel run
 my-agent: 1 of 2 cases pass (score 0.50)
   reset: on_topic failed
+    answer: Contact support.
 
-FAIL: 2 regressions
+compared to agent_baseline.json
+FAIL: 1 regression
   reset: on_topic broke
-  overall score: 1.00 -> 0.50
+next: fix the agent, or accept this run with --update-baseline
 $ echo $?
 1
 ```
 
-Exit code 1 is what stops a merge. To see the answer that failed, run that case alone.
-
-```console
-$ keel run agent_suite.py --case reset
-my-agent: 0 of 1 cases pass (score 0.00)
-  reset: on_topic failed
-
-reset
-  Contact support.
-```
+Exit code 1 is what [stops a merge](/ci). `keel run --case reset` runs that case alone, and prints the whole answer or the traceback.
 
 ## Accept a change
 
-If the new answer is the one you want, replace the baseline and commit it.
+If the new answer is the one you want, replace the baseline and commit it with the code.
 
 ```bash
-keel run agent_suite.py --baseline agent_baseline.json --update-baseline
+keel run --update-baseline
 ```
 
 The file is plain JSON, so the change shows up in review.
 
 ## Use your agent
 
-Replace the body of `agent` with a call to yours, then write a case for each thing it must keep doing. If the same question can get two different answers, [run each case several times](/trials).
+Replace the body of `agent` with [a call to yours](/suites#the-agent), then write a case for each thing it must keep doing. If the same question can get two different answers, [run each case several times](/trials).

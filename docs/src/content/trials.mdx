@@ -9,10 +9,26 @@ import Falls from "../components/Falls.astro";
 Ask a model the same question twice and you can get two answers. With one run per case, one unlucky answer looks like a regression. Run each case several times and keel compares how often it passed.
 
 ```bash
-keel run agent_suite.py --baseline agent_baseline.json --trials 10
+keel run --trials 10 --update-baseline
 ```
 
 The baseline remembers the number of trials, and later runs use it.
+
+{/* run: keel init && keel run --trials 10 --update-baseline && echo 'from itertools import count; turn = count(); steady = agent; agent = lambda query: steady(query) if "cancel" in query or next(turn) % 10 < 3 else "Contact support."' >> agent_suite.py */}
+
+```console
+$ keel run
+my-agent: 65% of runs pass (2 cases x 10 trials, pass^10 50%, score 0.65)
+  reset: on_topic failed 7/10 trials
+    answer: Contact support.
+
+compared to agent_baseline.json
+FAIL: 1 regression
+  reset: 10/10 -> 3/10, p=0.0015 (on_topic 3/10)
+next: fix the agent, or accept this run with --update-baseline
+```
+
+`reset` passed all 10 trials before and 3 of 10 now. An agent that had not changed would fall that far about once in 650 tries. `pass^10 50%` is the share of cases that passed all ten.
 
 ## How many trials
 
@@ -37,8 +53,6 @@ One run looks sensitive because it fails almost everything. These are shares of 
 ## How it decides
 
 Each case gets Fisher's exact test on its pass counts. One more test adds up all the cases, to catch a small drop spread across every one. Tarone's correction then keeps the chance that an unchanged agent fails anywhere under `--alpha`, which is 0.05 by default.
-
-The summary also prints a line like `pass^10 80%`. That is the share of cases that passed all ten trials.
 
 ## Limits
 

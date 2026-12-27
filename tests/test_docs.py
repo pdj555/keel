@@ -6,7 +6,9 @@ shows. Other Python blocks run in order. `{/* run: ... */}` is a step the page
 describes in words.
 """
 
+import ast
 import asyncio
+import functools
 import importlib.util
 import inspect
 import json
@@ -57,15 +59,15 @@ def names():
     scope = {}
     exec(STARTER, scope)  # noqa: S102
 
-    async def ask(query):
-        return SimpleNamespace(text="Open Settings and choose Reset password.")
-
     def grade(prompt):
         return "<score>0.9</score>"
 
+    message = SimpleNamespace(text="Open Settings and choose Reset password.")
     return {
         **scope,
-        "client": SimpleNamespace(ask=ask),
+        "graph": SimpleNamespace(invoke=lambda state: {"messages": [*state["messages"], message]}),
+        "MODEL": "any",
+        "PROMPT": "Be brief.",
         "my_client": SimpleNamespace(complete=grade),
         "search": lambda query: "Open Settings and choose Reset password.",
     }
@@ -75,7 +77,24 @@ def names():
 def no_network(monkeypatch):
     """Providers build without a key or an SDK, and answer without a network."""
     for name in ("anthropic", "openai", "xai", "openrouter"):
-        monkeypatch.setattr(keel.providers, name, lambda *a, **k: lambda prompt: "<score>0.9</score>")
+        real = getattr(keel.providers, name)
+        fake = functools.wraps(real)(lambda *a, **k: lambda prompt: "<score>0.9</score>")
+        monkeypatch.setattr(keel.providers, name, fake)
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=lambda: SimpleNamespace()))
+
+
+def run_example(example, scope):
+    """Run a docstring's example. An expression with a comment beside it must have that value."""
+    checked = 0
+    for node in ast.parse(example).body:
+        source = ast.get_source_segment(example, node)
+        _, _, shown = example.splitlines()[node.end_lineno - 1].partition(source.splitlines()[-1] + "  # ")
+        if isinstance(node, ast.Expr) and shown:
+            assert repr(eval(source, scope)) == shown, source  # noqa: S307
+            checked += 1
+        else:
+            exec(compile(ast.Module([node], []), "example", "exec"), scope)  # noqa: S102
+    return checked
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.stem)
@@ -120,30 +139,30 @@ def test_reference_matches_the_code():
     assert reference.OUT.read_text(encoding="utf-8") == reference.build(), "run: python docs/reference.py"
 
 
-def test_every_public_name_and_argument_is_documented(tmp_path, monkeypatch):
+def test_every_public_name_and_argument_is_documented(tmp_path, monkeypatch, no_network):
     monkeypatch.chdir(tmp_path)  # an example saves a file
     spec = importlib.util.spec_from_file_location("reference", ROOT / "docs" / "reference.py")
     reference = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(reference)
+    checked = 0
     for section in reference.python():
         for entry in section["entries"]:
             assert entry["text"], entry["name"]
             for member in entry.get("members", []):
                 assert member["text"], f"{entry['name']}.{member['name']}"
+                checked += run_example(member.get("example", ""), {**names(), "json": json})
             obj = keel
             for part in entry["name"].split("."):
                 obj = getattr(obj, part)
-            if "example" in entry:
-                exec(entry["example"], {**names(), "json": json})  # noqa: S102
+            checked += run_example(entry.get("example", ""), {**names(), "json": json})
             documented = set(entry.get("about", {}))
             if documented:
                 assert documented == set(inspect.signature(obj).parameters), entry["name"]
+    assert checked >= 15  # the results beside the examples were compared, not skipped
 
 
-def test_install_commands_name_this_version():
-    files = [ROOT / "README.md", ROOT / "src/keel/providers.py", *PAGES]
-    files += (ROOT / "docs/src/pages").glob("*.astro")
+def test_the_action_is_shown_at_this_version():
     found = []
-    for file in files:
-        found += re.findall(r"keel(?:/archive/|@)v([\d.]+\d)", file.read_text(encoding="utf-8"))
+    for file in [ROOT / "README.md", *PAGES]:
+        found += re.findall(r"keel@v([\d.]+\d)", file.read_text(encoding="utf-8"))
     assert found and set(found) == {keel.__version__}

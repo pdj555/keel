@@ -23,14 +23,20 @@ OUT = Path(__file__).parent / "src" / "reference.json"
 
 # What the Python page lists, in reading order. Every public name must be here.
 SECTIONS = [
-    ("Run", ["Suite", "Case"]),
-    ("Inside a check", ["Result", "Recorder", "Step", "CheckOutcome"]),
-    ("Ready-made checks", ["contains", "not_contains", "regex", "is_json", "keyed_rows"]),
-    ("Results", ["Report", "CaseReport"]),
-    ("Compare two runs", ["compare", "Diff", "assert_no_regression"]),
-    ("Judges", ["llm_judge", "parse_score"]),
+    ("Run", "", ["Suite", "Case"]),
+    ("Inside a check", "", ["Result", "Recorder", "Step", "CheckOutcome"]),
+    (
+        "Ready-made checks",
+        "Call these inside your own check and return what they return.",
+        ["contains", "not_contains", "regex", "is_json", "keyed_rows"],
+    ),
+    ("Results", "", ["Report", "CaseReport"]),
+    ("Compare two runs", "", ["compare", "Diff", "assert_no_regression"]),
+    ("Judges", "", ["llm_judge", "parse_score"]),
     (
         "Providers",
+        "Each returns a `Model`, a function that takes a prompt and returns the reply. "
+        "They need the vendor's package, which `keel-evals[all]` installs.",
         [
             "providers.anthropic",
             "providers.openai",
@@ -110,13 +116,18 @@ def _entry(path: str) -> dict:
 
 
 def python() -> list[dict]:
-    listed = {name.split(".")[0] for _, names in SECTIONS for name in names}
+    listed = {name.split(".")[0] for _, _, names in SECTIONS for name in names}
     missing = set(keel.__all__) - listed - {"__version__"}
     if missing:
         raise SystemExit(f"add {sorted(missing)} to SECTIONS")
     return [
-        {"title": title, "id": title.lower().replace(" ", "-"), "entries": [_entry(n) for n in names]}
-        for title, names in SECTIONS
+        {
+            "title": title,
+            "id": title.lower().replace(" ", "-"),
+            "about": about,
+            "entries": [_entry(n) for n in names],
+        }
+        for title, about, names in SECTIONS
     ]
 
 
@@ -137,7 +148,13 @@ def command_line() -> dict:
         if any(o["flag"].startswith("--") for o in options):
             words.append("[options]")
         commands.append(
-            {"name": name, "usage": " ".join(words), "about": parser.description, "options": options}
+            {
+                "name": name,
+                "usage": " ".join(words),
+                "about": parser.description,
+                "examples": parser.examples,
+                "options": options,
+            }
         )
     codes = [line.split(None, 1) for line in EXIT_CODES.splitlines()[1:]]
     return {"commands": commands, "exit_codes": codes}

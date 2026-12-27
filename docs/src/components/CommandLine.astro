@@ -3,12 +3,18 @@ import { Code } from "astro:components";
 import reference from "../reference.json";
 import Heading from "./Heading.astro";
 import Text from "./Text.astro";
+
+const examples = (rows: string[][]) => {
+  const width = Math.max(...rows.map(([line]) => line.length));
+  return rows.map(([line, what]) => `${line.padEnd(width)}  # ${what}`).join("\n");
+};
 ---
 {reference.cli.commands.map((command) => (
   <section class="entry">
     <Heading id={command.name}>keel {command.name}</Heading>
     <p>{command.about}</p>
     <Code code={command.usage} lang="bash" theme="css-variables" />
+    {command.examples.length > 0 && <Code code={examples(command.examples)} lang="bash" theme="css-variables" />}
     {command.options.length > 0 && (
       <dl>
         {command.options.map((option) => (

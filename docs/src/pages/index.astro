@@ -8,7 +8,7 @@ import Page from "../layouts/Page.astro";
 
 const pages = (await getCollection("pages")).sort((a, b) => a.data.order - b.data.order);
 const about = "A regression gate for LLM agents. It fails the build when one case breaks, even if the average holds.";
-const demo = "uvx --from https://github.com/pdj555/keel/archive/v0.4.0.tar.gz keel demo";
+const demo = "uvx --from keel-evals keel demo";
 ---
 <Page title="keel" about={about} path="/">
   <article class="home">
