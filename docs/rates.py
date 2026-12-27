@@ -1,23 +1,27 @@
 """The error rates on the trials page: 2,000 seeded simulations of each change.
 
-    python docs/rates.py        # about 15 seconds
+Needs no clone, and takes about 20 seconds:
 
-Uses the simulated agent from tests/test_trials.py.
+    uv run https://raw.githubusercontent.com/pdj555/keel/main/docs/rates.py
+
+Or `pip install keel-evals`, then run this file.
 """
+
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["keel-evals"]
+# ///
 
 from __future__ import annotations
 
 import random
-import sys
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
 import keel
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "tests"))
-from test_trials import RATES, flaky
-
 RUNS = 2000
+_rng = random.Random(0)  # noqa: S311 - a simulation, not a secret
+RATES = [_rng.uniform(0.8, 1.0) for _ in range(20)]  # 20 cases that each pass 80 to 100% of the time
 CHANGES = {
     "nothing changed": (RATES, RATES),
     "every case passes 15 points less often": (RATES, [r - 0.15 for r in RATES]),
@@ -26,6 +30,14 @@ CHANGES = {
         [*RATES[:3], 0.30, *RATES[4:]],
     ),
 }
+
+
+def flaky(rates: list[float], trials: int, rng: random.Random) -> keel.Report:
+    """Run an agent whose case i passes with probability rates[i]."""
+    suite = keel.Suite("flaky")
+    suite.check(lambda case, result: result.output == "ok", name="ok")
+    cases = [keel.Case(i, name=f"c{i}") for i in range(len(rates))]
+    return suite.evaluate(cases, lambda i: "ok" if rng.random() < rates[i] else "no", trials=trials)
 
 
 def failures(change: str, trials: int, seeds: range) -> int:
