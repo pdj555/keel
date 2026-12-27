@@ -12,6 +12,7 @@ sampled agent fails the gate with probability at most `alpha`.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +35,7 @@ class Diff:
         regressions: One line for each thing that got worse.
         improvements: One line for each thing that got better.
         alpha: The false-alarm rate allowed, or None without trials.
+        added: Cases and checks the baseline does not have, so nothing compared them.
 
     Example:
         before = suite.evaluate(cases, agent)
@@ -49,6 +51,7 @@ class Diff:
     regressions: list[str] = field(default_factory=list)
     improvements: list[str] = field(default_factory=list)
     alpha: float | None = None
+    added: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -70,10 +73,11 @@ class Diff:
             "alpha": self.alpha,
             "regressions": self.regressions,
             "improvements": self.improvements,
+            "added": self.added,
         }
 
     def summary(self) -> str:
-        """The verdict in one line, then one line per regression."""
+        """The verdict in one line, then one line per regression, then what was not compared."""
 
         def count(n: int, word: str) -> str:
             return f"{n} {word}" + ("" if n == 1 else "s")
@@ -82,9 +86,12 @@ class Diff:
             head = "OK: no regressions"
             if self.improvements:
                 head += f", {count(len(self.improvements), 'improvement')}"
-            return head
-        head = f"FAIL: {count(len(self.regressions), 'regression')}"
-        return "\n".join([head] + [f"  {r}" for r in self.regressions])
+        else:
+            head = f"FAIL: {count(len(self.regressions), 'regression')}"
+        lines = [head] + [f"  {r}" for r in self.regressions]
+        if self.added:
+            lines.append(f"not in the baseline, so not compared: {some(self.added)}")
+        return "\n".join(lines)
 
     def to_markdown(self) -> str:
         """The verdict, regressions and improvements as Markdown."""
@@ -98,14 +105,22 @@ class Diff:
             "",
             f"Score {self.score_before:.2f} -> {self.score_after:.2f}; {gate}.",
         ]
-        for title, items in (("Regressions", self.regressions), ("Improvements", self.improvements)):
+        for title, items in (
+            ("Regressions", self.regressions),
+            ("Improvements", self.improvements),
+            ("Not in the baseline, so not compared", self.added),
+        ):
             if items:
                 lines += ["", f"**{title}**", ""] + [f"- {i}" for i in items]
         return "\n".join(lines)
 
 
+def some(items: list[str], most: int = 5) -> str:
+    return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
+
+
 def compare(
-    baseline: Report | dict | str,
+    baseline: Report | dict | str | os.PathLike[str],
     current: Report | dict,
     threshold: float = 0.05,
     *,
@@ -114,7 +129,8 @@ def compare(
     """Compare a run to a baseline, case by case.
 
     A removed case or check always counts as a regression. A gate that passes
-    because the failing test was deleted is not a gate.
+    because the failing test was deleted is not a gate. A new one can't be
+    compared until you update the baseline, so `Diff.added` names it.
 
     Args:
         baseline: A `Report`, its dict, or the path of a saved one.
@@ -124,8 +140,8 @@ def compare(
         alpha: With trials, the most often an unchanged agent may fail the gate.
 
     Raises:
-        ValueError: The two runs used different trials, or `alpha` is not between
-            0 and 1.
+        ValueError: The two runs used different trials, or too few to show that a
+            case broke, or `alpha` is not between 0 and 1.
 
     Example:
         suite.evaluate(cases, agent).save("baseline.json")
@@ -138,13 +154,10 @@ def compare(
     base = _load(baseline)
     curr = current.to_dict() if isinstance(current, Report) else current
     check_trials(trials_in(base), trials_in(curr))
-    removed, pairs = _match(base, curr)
+    check_power(trials_in(curr), alpha)
+    removed, added, pairs = _match(base, curr)
     sampled = any(row.get("trials", 1) > 1 for row in base.get("cases", []) + curr.get("cases", []))
     worse, better = (_by_count if sampled else _by_run)(pairs, threshold, alpha)
-    # A case that broke already says why the score fell. Only report the score when nothing else does.
-    dropped = curr.get("score", 0.0) - base.get("score", 0.0) < -threshold - _EPS
-    if dropped and not (sampled or removed or worse):
-        worse.append(f"overall score: {base.get('score', 0.0):.2f} -> {curr.get('score', 0.0):.2f}")
     return Diff(
         threshold=threshold,
         score_before=base.get("score", 0.0),
@@ -152,6 +165,7 @@ def compare(
         regressions=removed + worse,
         improvements=better,
         alpha=alpha if sampled else None,
+        added=added,
     )
 
 
@@ -173,10 +187,27 @@ def check_trials(before: int, after: int) -> None:
         )
 
 
-def _load(baseline: Report | dict | str) -> Row:
+def check_power(trials: int, alpha: float) -> None:
+    fewest = stats.fewest_trials(alpha)
+    if 1 < trials < fewest:
+        # Even a case that goes from always passing to never passing would not fail the gate.
+        raise ValueError(f"{trials} trials are too few to show that a case broke. Use {fewest} or more")
+
+
+def unprotected(report: Report) -> list[str]:
+    """The cases that already do as badly as they can. Against this run, nothing they do is worse."""
+    return [
+        label for label, runs in report.runs() if all(run.result.crashed or run.score == 0 for run in runs)
+    ]
+
+
+NOTHING_WORKS = "not saved as the baseline: no case works, so a broken agent could never do worse"
+
+
+def _load(baseline: Report | dict | str | os.PathLike[str]) -> Row:
     if isinstance(baseline, Report):
         return baseline.to_dict()
-    if isinstance(baseline, str):
+    if isinstance(baseline, (str, os.PathLike)):
         with open(baseline, encoding="utf-8") as f:
             return json.load(f)
     return baseline
@@ -193,26 +224,41 @@ def _index(rows: list[Row], key: str) -> dict[tuple[str, int], Row]:
     return out
 
 
-def _match(base: Row, curr: Row) -> tuple[list[str], list[tuple[str, Row, Row]]]:
-    """Removed checks and cases, and the (label, before, after) pairs that remain."""
+def _match(base: Row, curr: Row) -> tuple[list[str], list[str], list[tuple[str, Row, Row]]]:
+    """What was removed, what was added, and the (label, before, after) pairs both runs have."""
     base_checks, curr_checks = base.get("by_check", {}), curr.get("by_check", {})
     gone = {name for name in base_checks if name not in curr_checks}
     removed = [f"check {name}: removed" for name in base_checks if name in gone]
     pairs = []
-    after = _index(curr.get("cases", []), "label")
-    for key, b in _index(base.get("cases", []), "label").items():
+    before, after = _index(base.get("cases", []), "label"), _index(curr.get("cases", []), "label")
+    added = [label for label, n in after if (label, n) not in before]
+    added += [f"check {name}" for name in curr_checks if name not in base_checks]
+    for key, b in before.items():
         c = after.get(key)
         if c is None:
             removed.append(f"{key[0]}: removed")
             continue
-        outcomes = _index(c.get("outcomes", []), "name")
+        had, has = _index(b.get("outcomes", []), "name"), _index(c.get("outcomes", []), "name")
         removed += [
-            f"{key[0]}: check {name} removed"
-            for name, n in _index(b.get("outcomes", []), "name")
-            if (name, n) not in outcomes and name not in gone
+            f"{key[0]}: check {name} removed" for name, n in had if (name, n) not in has and name not in gone
         ]
-        pairs.append((key[0], b, c))
-    return removed, pairs
+        new = [name for name, n in has if (name, n) not in had]
+        added += [f"{key[0]}: check {name}" for name in new if name in base_checks]
+        pairs.append((key[0], b, _without_new_checks(c, [has[k] for k in has if k in had]) if new else c))
+    return removed, added, pairs
+
+
+def _without_new_checks(row: Row, shared: list[Row]) -> Row:
+    """The case's pass count on the checks the baseline also has.
+
+    A saved run doesn't say which trials a new check failed, so this is the most
+    that can have passed the others. A new check never fails the gate.
+    """
+    n = row.get("trials", 1)
+    if n == 1:  # one run per case is compared check by check
+        return row
+    passes = min([n - row.get("crashes", 0)] + [_counts(o)[0] for o in shared])
+    return {**row, "passes": passes, "passed": passes == n}
 
 
 def _counts(row: Row) -> tuple[int, int]:
@@ -248,8 +294,8 @@ def _by_run(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -
     worse, better = [], []
     for label, b, c in pairs:
         broke, fixed, down, up = [], [], [], []
-        after = _index(c.get("outcomes", []), "name")
-        for key, o in _index(b.get("outcomes", []), "name").items():
+        before, after = _index(b.get("outcomes", []), "name"), _index(c.get("outcomes", []), "name")
+        for key, o in before.items():
             o2 = after.get(key)
             if o2 is None:
                 continue
@@ -267,7 +313,9 @@ def _by_run(pairs: list[tuple[str, Row, Row]], threshold: float, alpha: float) -
         if c.get("crashes") and not b.get("crashes"):
             notes_w = ["crashed"]  # checks on a crashed run's empty output are noise
         notes_b = ([f"{', '.join(fixed)} fixed"] if fixed else []) + up
-        ds = c["score"] - b["score"]
+        # With the same checks, only new weights can move the case's score further than any check's.
+        # A new check moves it too, but nothing compares that one yet.
+        ds = c["score"] - b["score"] if before.keys() == after.keys() else 0.0
         score = f"score {b['score']:.2f} -> {c['score']:.2f}"
         if notes_w or ds < -threshold - _EPS:
             worse.append(f"{label}: " + "; ".join(notes_w or [score]))
@@ -288,7 +336,9 @@ def _by_count(
     tests: list[tuple[list[stats.Stratum], str | None, Row | None, Row | None]] = [
         ([s], label, b, c) for s, (label, b, c) in zip(strata, pairs, strict=True)
     ]
-    if len(pairs) > 1:
+    # With one case that varied, the test across all cases is that case's test again. Running
+    # both would halve the level for nothing, and miss a case that broke in a steady suite.
+    if sum(0 < k < total for _, _, k, total in strata) > 1:
         tests.append((strata, None, None, None))
 
     def significant(worse: bool) -> list[str]:

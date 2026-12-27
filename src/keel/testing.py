@@ -1,8 +1,8 @@
 """Drop-in CI gate.
 
 This is the adoption hook. A team adds one function call to their existing pytest
-suite and a regression can no longer merge. First run bootstraps the baseline and
-passes. Every run after that compares against it and fails the test on a
+suite and a regression can no longer merge. The first run on your machine saves
+the baseline and passes. Every run after that compares against it and fails the test on a
 regression, with the diff printed.
 
     # test_agent.py
@@ -22,9 +22,10 @@ For a sampled agent, pass `trials=10` so one bad draw cannot fail the test.
 from __future__ import annotations
 
 import os
+import warnings
 from collections.abc import Iterable
 
-from .baseline import compare
+from .baseline import NOTHING_WORKS, check_power, compare, unprotected
 from .core import Case
 from .report import Report
 from .suite import Suite
@@ -34,7 +35,7 @@ def assert_no_regression(
     suite: Suite,
     cases: Iterable[Case],
     agent,
-    baseline: str,
+    baseline: str | os.PathLike[str],
     *,
     threshold: float = 0.05,
     trials: int = 1,
@@ -46,7 +47,8 @@ def assert_no_regression(
     """Fail a test if the agent regressed. Works in pytest or any test runner.
 
     If the baseline file does not exist, this run is saved as the baseline and
-    the test passes. Commit that file.
+    the test passes. Commit that file. In CI, where `CI` is set, a missing
+    baseline fails the test, because nothing was compared.
 
     Args:
         suite: The suite to run.
@@ -63,18 +65,28 @@ def assert_no_regression(
             `KEEL_UPDATE_BASELINE` is set.
 
     Raises:
-        AssertionError: Something regressed. The message says what.
+        AssertionError: Something regressed, CI has no baseline, or no case works in
+            the run to save. The message says which.
 
     Example:
         def test_agent_did_not_regress():
             keel.assert_no_regression(suite, cases, agent, "agent_baseline.json", trials=10)
     """
     if update is None:
-        update = os.environ.get("KEEL_UPDATE_BASELINE", "") not in ("", "0", "false", "False")
+        update = _is_set("KEEL_UPDATE_BASELINE")
 
+    check_power(trials, alpha)  # before paying for the run
+    exists = os.path.exists(baseline)
+    if not (exists or update) and _is_set("CI"):
+        raise AssertionError(
+            f"no baseline at {os.fspath(baseline)}, so nothing was compared. "
+            "Run this test once on your machine and commit the file it writes"
+        )
     report = suite.evaluate(cases, agent, trials=trials, concurrency=concurrency, timeout=timeout)
 
-    if update or not os.path.exists(baseline):
+    if update or not exists:
+        if len(unprotected(report)) == report.n:
+            raise AssertionError(f"{NOTHING_WORKS}:\n{report.to_markdown()}")
         os.makedirs(os.path.dirname(baseline) or ".", exist_ok=True)
         report.save(baseline)
         return report
@@ -82,4 +94,10 @@ def assert_no_regression(
     diff = compare(baseline, report, threshold=threshold, alpha=alpha)
     if not diff.ok:
         raise AssertionError("keel detected a regression:\n" + diff.to_markdown())
+    if diff.added:
+        warnings.warn(f"keel: {diff.summary().splitlines()[-1]}", stacklevel=2)
     return report
+
+
+def _is_set(name: str) -> bool:
+    return os.environ.get(name, "") not in ("", "0", "false", "False")

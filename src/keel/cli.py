@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import importlib.machinery
 import importlib.util
 import io
 import json
@@ -33,9 +34,9 @@ from dataclasses import replace
 from typing import Any, NoReturn
 
 from . import __version__, demo
-from .baseline import Diff, compare, trials_in
+from .baseline import NOTHING_WORKS, Diff, check_power, compare, some, trials_in, unprotected
 from .core import Case
-from .report import Report
+from .report import Report, one_line, printable
 
 SUITE = "agent_suite.py"
 
@@ -119,6 +120,8 @@ def _run(args) -> int:
             f"{path} was saved with --trials {trials_in(baseline)}, not {trials}. "
             "Drop --trials to match it, or add --update-baseline to replace it"
         )
+    if baseline or saves:
+        check_power(trials, args.alpha)
 
     # With --json, whatever the suite or agent prints goes to stderr.
     with contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext():
@@ -135,7 +138,9 @@ def _run(args) -> int:
     diff = None
     if baseline:
         diff = compare(baseline, report, threshold=args.threshold, alpha=args.alpha)
-    elif saves:
+    failing = unprotected(report) if saves else []
+    useless = saves and len(failing) == report.n
+    if saves and not useless:
         _save(report, path)
 
     if args.json:
@@ -149,11 +154,17 @@ def _run(args) -> int:
             _print_verdict(diff)
             if not diff.ok:
                 print("next: fix the agent, or accept this run with --update-baseline")
-        elif saves:
+            elif diff.added:
+                print("next: add it to the baseline with --update-baseline")
+        elif saves and not useless:
             print(f"baseline {'updated' if exists else 'created'}: {path}")
+            if failing:
+                print(f"already failing, so not protected: {some(failing)}")
             print("next: commit it. Later runs are compared to it")
-        elif not (args.case or args.save or args.markdown):
+        elif not (saves or args.case or args.save or args.markdown):
             print("next: save this run as the baseline with --update-baseline")
+    if useless:
+        raise CannotRun(NOTHING_WORKS)
     return 0 if diff is None or diff.ok else 1
 
 
@@ -174,13 +185,21 @@ def _baseline_beside(suite: str) -> str:
     return os.path.splitext(suite)[0].removesuffix("_suite") + "_baseline.json"
 
 
+class _Uncached(importlib.machinery.SourceFileLoader):
+    """Python's cached copy of a file misses an edit of the same size made within a second,
+    and then the old agent is the one tested. This always compiles the file itself."""
+
+    def get_code(self, fullname: str) -> Any:
+        return self.source_to_code(self.get_data(self.path), self.path)
+
+
 def _load_suite(path: str) -> tuple[Any, list[Case], Any]:
     if path == SUITE and not os.path.exists(path):
         raise CannotRun(f"no {SUITE} here. Write one with `keel init`, or name yours: `keel run my_suite.py`")
     if not os.path.isfile(path):
         raise CannotRun(f"suite file not found: {path}")
     spec = importlib.util.spec_from_file_location("keel_user_suite", path)
-    if spec is None or spec.loader is None:
+    if spec is None or spec.origin is None:
         raise CannotRun(f"{path} is not a Python file")
     # The suite can import what sits beside it, as `python suite.py` allows, and
     # what sits in the current directory, where the project usually is.
@@ -190,7 +209,7 @@ def _load_suite(path: str) -> tuple[Any, list[Case], Any]:
     mod = importlib.util.module_from_spec(spec)
     sys.modules["keel_user_suite"] = mod
     try:
-        spec.loader.exec_module(mod)
+        _Uncached(spec.name, spec.origin).exec_module(mod)
     except (Exception, SystemExit) as exc:
         frames = exc.__traceback__  # start at the suite's own code, not keel's
         while frames and frames.tb_frame.f_code.co_filename != spec.origin:
@@ -245,17 +264,17 @@ def _print_report(report: Report, args) -> None:
         print()
         print(report.to_markdown())
     else:
-        answers = {} if args.case else _answers(report)  # with --case the whole answer follows
+        answers = {} if args.case else report.failed_answers()  # with --case the whole answer follows
         failures = _failures(report)
         for i, (label, check, detail) in enumerate(failures):
             print("  " + _failure(label, check, detail))
             last = i + 1 == len(failures) or failures[i + 1][0] != label
             if last and label in answers:
-                print("    answer: " + _one_line(answers[label]))
+                print("    answer: " + one_line(answers[label]))
     if args.case:
         for run in report.cases:
             print(f"\n{run.case.name}")
-            print(textwrap.indent(_printable(run.result.error or run.result.text), "  "))
+            print(textwrap.indent(printable(run.result.error or run.result.text), "  "))
 
 
 def _print_verdict(diff: Diff) -> None:
@@ -263,26 +282,6 @@ def _print_verdict(diff: Diff) -> None:
     if _is_terminal(sys.stdout) and "NO_COLOR" not in os.environ:
         head = f"\033[1;{32 if diff.ok else 31}m{head}\033[0m"
     print(head + ("\n" + rest if rest else ""))
-
-
-def _answers(report: Report) -> dict[str, str]:
-    """The first answer that failed, for each case that has one."""
-    found: dict[str, str] = {}
-    for label, runs in report.runs():
-        for run in runs:
-            if not run.passed and not run.result.crashed:
-                found.setdefault(label, run.result.text)
-    return found
-
-
-def _printable(text: str) -> str:
-    """Agent output is untrusted: drop the control codes a terminal would act on."""
-    return "".join(c if c.isprintable() or c in "\n\t" else " " for c in text)
-
-
-def _one_line(text: str, width: int = 160) -> str:
-    text = " ".join(_printable(text).split())
-    return text[: width - 3] + "..." if len(text) > width else text or "(empty)"
 
 
 def _is_terminal(stream) -> bool:
@@ -333,7 +332,7 @@ def _failure(label: str, check: str, detail: str) -> str:
 
 
 def _print_json(report: Report, diff: Diff | None) -> None:
-    answers = _answers(report)
+    answers = report.failed_answers()
     failures = [
         {"case": c, "check": k, "detail": d, "answer": answers.get(c)} for c, k, d in report.failures()
     ]

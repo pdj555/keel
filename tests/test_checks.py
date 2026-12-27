@@ -91,3 +91,9 @@ def test_helpers_are_exported_at_package_top_level():
     assert keel.not_contains is not_contains
     assert keel.regex is regex
     assert keel.is_json is is_json
+
+
+def test_not_contains_passes_when_nothing_is_banned():
+    assert keel.not_contains("Hello", [])
+    assert keel.not_contains("Hello", "")
+    assert not keel.not_contains("Hello", ["", "hello"])

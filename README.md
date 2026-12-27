@@ -58,10 +58,7 @@ The build fails if a check that passed now fails, a score drops, the agent crash
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: pdj555/keel@v0.4.0
-  with:
-    suite: agent_suite.py
-    baseline: agent_baseline.json
+- uses: pdj555/keel@v0.5.0
 ```
 
 Or call [`keel.assert_no_regression`](https://keel.pdj.dev/docs/ci#pytest) from pytest.

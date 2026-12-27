@@ -7,11 +7,11 @@ branding:
 
 inputs:
   suite:
-    description: Python file defining `suite`, `cases`, and `agent`.
-    required: true
+    description: Python file defining `suite`, `cases`, and `agent`. Leave empty for `agent_suite.py`.
+    default: ""
   baseline:
-    description: Committed baseline JSON. The gate fails if it is missing, so CI never silently creates one.
-    required: true
+    description: Committed baseline JSON. Leave empty for the one beside the suite, such as `agent_baseline.json`. The gate fails if it is missing.
+    default: ""
   threshold:
     description: Score drop that counts as a regression.
     default: "0.05"
@@ -22,7 +22,7 @@ inputs:
     description: With trials, the most often an unchanged agent may fail the gate.
     default: "0.05"
   concurrency:
-    description: Agent calls in flight at once. Leave at 1 unless the agent is thread-safe or async.
+    description: Agent calls in flight at once. Leave at 1 unless the agent and the checks are thread-safe.
     default: "1"
   timeout:
     description: Seconds before an agent call counts as a crash. Leave empty for no limit.
@@ -69,15 +69,10 @@ runs:
         CONCURRENCY: ${{ inputs.concurrency }}
         TIMEOUT: ${{ inputs.timeout }}
       run: |
-        if [ ! -f "$BASELINE" ]; then
-          echo "::error file=$BASELINE::keel baseline missing. Commit it; a missing baseline would make this gate pass vacuously."
-          echo "passed=false" >> "$GITHUB_OUTPUT"
-          exit 1
-        fi
         report=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/keel-report.XXXXXX")
         trap 'rm -f -- "$report"' EXIT
         status=0
-        keel run "$SUITE" --baseline "$BASELINE" --threshold "$THRESHOLD" --alpha "$ALPHA" --concurrency "$CONCURRENCY" ${TRIALS:+--trials "$TRIALS"} ${TIMEOUT:+--timeout "$TIMEOUT"} --markdown > "$report" || status=$?
+        keel run ${SUITE:+"$SUITE"} ${BASELINE:+--baseline "$BASELINE"} --require-baseline --threshold "$THRESHOLD" --alpha "$ALPHA" --concurrency "$CONCURRENCY" ${TRIALS:+--trials "$TRIALS"} ${TIMEOUT:+--timeout "$TIMEOUT"} --markdown > "$report" || status=$?
         cat -- "$report"
         cat -- "$report" >> "$GITHUB_STEP_SUMMARY"
         if [ "$status" -eq 0 ]; then
@@ -85,9 +80,9 @@ runs:
         else
           echo "passed=false" >> "$GITHUB_OUTPUT"
           if [ "$status" -eq 1 ]; then
-            echo "::error::keel found a regression against $BASELINE. See the job summary."
+            echo "::error::keel found a regression. The job summary shows what broke and the answer behind it."
           else
-            echo "::error::keel could not run $SUITE. See the log above."
+            echo "::error::keel could not run, so nothing was compared. The log above says why."
           fi
         fi
         exit "$status"

@@ -7,10 +7,30 @@ print in CI, save as a baseline, and diff against a later run.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
 from .core import Case, CheckOutcome, Result
+
+
+def printable(text: str) -> str:
+    """Agent output is untrusted: drop the control codes a terminal would act on."""
+    return "".join(c if c.isprintable() or c in "\n\t" else " " for c in text)
+
+
+def one_line(text: str, width: int = 160) -> str:
+    text = " ".join(printable(text).split())
+    return text[: width - 3] + "..." if len(text) > width else text or "(empty)"
+
+
+def _cell(text: str) -> str:
+    return " ".join(text.split()).replace("|", "\\|")
+
+
+def _quoted(answer: str) -> str:
+    # A code span, so nothing the agent wrote is rendered as a link, an image or HTML.
+    return "`" + _cell(one_line(answer)).replace("`", "'") + "`"
 
 
 @dataclass
@@ -151,6 +171,15 @@ class Report:
                 rows.append((label, name, detail))
         return rows
 
+    def failed_answers(self) -> dict[str, str]:
+        """The first answer that failed, by case label. A crash has no answer."""
+        found: dict[str, str] = {}
+        for label, runs in self.runs():
+            for run in runs:
+                if not run.passed and not run.result.crashed:
+                    found.setdefault(label, run.result.text)
+        return found
+
     # ---- rendering --------------------------------------------------------
     def summary(self) -> str:
         """The result in one line."""
@@ -181,12 +210,14 @@ class Report:
             )
         lines += ["", "## By check", "", "| check | pass rate | mean score |", "|---|---|---|"]
         for name, stats in self.by_check().items():
-            lines.append(f"| {name} | {stats['pass_rate']:.0%} | {stats['score']:.2f} |")
+            lines.append(f"| {_cell(name)} | {stats['pass_rate']:.0%} | {stats['score']:.2f} |")
         fails = self.failures()
         if fails:
-            lines += ["", "## Failures", "", "| case | check | detail |", "|---|---|---|"]
+            answers = self.failed_answers()
+            lines += ["", "## Failures", "", "| case | check | detail | answer |", "|---|---|---|---|"]
             for label, check, detail in fails:
-                lines.append(f"| {label} | {check} | {detail[:120]} |")
+                answer = _quoted(answers[label]) if label in answers else ""
+                lines.append(f"| {_cell(label)} | {_cell(check)} | {_cell(detail[:120])} | {answer} |")
         else:
             lines += ["", "All checks passed."]
         return "\n".join(lines)
@@ -204,7 +235,7 @@ class Report:
             "cases": [_case_row(label, runs) for label, runs in self.runs()],
         }
 
-    def save(self, path: str) -> None:
+    def save(self, path: str | os.PathLike[str]) -> None:
         """Write `to_dict()` to a JSON file, to compare against later."""
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)

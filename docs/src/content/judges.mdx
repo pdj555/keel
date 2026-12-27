@@ -57,7 +57,11 @@ judge = keel.llm_judge(panel(anthropic(), openai(), xai()), rubric="Correct and 
 
 ## What counts as a score
 
-The model must reply with `<score>0.8</score>` or a bare number from 0 to 1. Anything else scores 0, including a refusal, an error or an empty reply.
+The model must reply with `<score>0.8</score>` or a bare number from 0 to 1. Anything else scores 0, including a refusal, an error or an empty reply, and the failure quotes what the judge said.
+
+## Speed
+
+A judge is one more model call for each answer. With `--concurrency 8`, eight cases are answered and judged at once.
 
 ## Limits
 

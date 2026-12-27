@@ -31,7 +31,7 @@ BLOCK = re.compile(r"^```(\w+)(.*)\n([\s\S]*?)^```$|^\{/\* run: (.+) \*/\}$", re
 
 def shell(script, folder):
     # Put this Python's keel and pytest first, and nothing from the repository's own checkout.
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "KEEL_UPDATE_BASELINE")}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "KEEL_UPDATE_BASELINE", "CI")}
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env["PATH"]
     done = subprocess.run(
         ["bash", "-c", script],  # noqa: S607

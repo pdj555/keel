@@ -10,11 +10,23 @@ A baseline is a saved run of a version you trust. keel compares each case and ea
 
 <Rules />
 
-Under each change that fails the build is the line keel prints. Change 0.05 with `--threshold`. If you run each case more than once, keel compares [pass counts](/docs/trials) instead of scores.
+Under a change is the line keel prints for it. Change 0.05 with `--threshold`. If you run each case more than once, keel compares [pass counts](/docs/trials) instead of scores.
 
-A case that already failed can keep failing. You can gate an agent that is only right most of the time.
+A case that already failed can keep failing. You can gate an agent that is only right most of the time. If no case works, keel does not save the run, because nothing could ever do worse.
 
-A case you add is not compared until you update the baseline. It still counts toward the overall score. If that drops by more than 0.05 and no case explains it, the build fails.
+A case or check you add has nothing to compare to until you update the baseline. keel names it, so you know what is not protected yet.
+
+{/* run: keel init && keel run --update-baseline && echo 'steady = agent; agent = lambda query: "Open Billing and choose Refund." if "refund" in query else steady(query); cases.append(keel.Case("Can I get a refund?", name="refund", expected="refund"))' >> agent_suite.py */}
+
+```console
+$ keel run
+my-agent: 3 of 3 cases pass (score 1.00)
+
+compared to agent_baseline.json
+OK: no regressions
+not in the baseline, so not compared: refund
+next: add it to the baseline with --update-baseline
+```
 
 ## Update it
 
@@ -30,7 +42,7 @@ keel looks for the baseline beside the suite. `tests/support_suite.py` is compar
 
 Save a run on each version with `keel run --save`, then compare the files. The agent is not called again.
 
-{/* run: keel init && keel run --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run --save after.json */}
+{/* run: rm agent_suite.py && keel init && keel run --save before.json && sed -i.bak 's/Open Settings and choose Reset password./Contact support./' agent_suite.py && keel run --save after.json */}
 
 ```console
 $ keel diff before.json after.json

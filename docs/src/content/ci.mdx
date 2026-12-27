@@ -25,14 +25,12 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pdj555/keel@v0.4.0
+      - uses: pdj555/keel@v0.5.0
         with:
-          suite: agent_suite.py
-          baseline: agent_baseline.json
           extra-requirements: -r requirements.txt
 ```
 
-The report goes to the job summary. The Action fails if the baseline is missing. GitHub does not give secrets to pull requests from forks, so a suite that calls a model fails there.
+It runs `agent_suite.py` and compares it to `agent_baseline.json`. The job summary shows what broke and the answer behind it, to anyone who can open the run. The Action fails if the baseline is missing. GitHub does not give secrets to pull requests from forks, so a suite that calls a model fails there.
 
 <Action />
 
@@ -51,7 +49,7 @@ def test_agent_did_not_regress():
 
 {/* run: keel init && pytest -q && pytest -q && KEEL_UPDATE_BASELINE=1 pytest -q */}
 
-The first run saves the baseline and passes, so commit the file it writes. To accept a change, run the test with `KEEL_UPDATE_BASELINE=1`.
+The first run on your machine saves the baseline and passes, so commit the file it writes. In CI, a missing baseline fails the test. To accept a change, run the test with `KEEL_UPDATE_BASELINE=1`.
 
 ## Anywhere else
 

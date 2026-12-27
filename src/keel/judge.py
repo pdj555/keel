@@ -22,6 +22,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .core import Case, CheckOutcome, Result
+from .report import one_line
 
 Model = Callable[[str], Any]
 PromptBuilder = Callable[[Case, Result], str]
@@ -62,13 +63,15 @@ def parse_score(text: Any) -> float:
         keel.parse_score("Clear and correct. <score>0.8</score>")  # 0.8
         keel.parse_score("I would say 0.8")  # 0.0
     """
-    text = str(text)
+    return _read(str(text)) or 0.0
+
+
+def _read(text: str) -> float | None:
     tags = _SCORE.findall(text)
     match = tags[-1] if tags else (m.group(1) if (m := _BARE.fullmatch(text)) else None)
-    if match is None:
-        return 0.0
-    value = float(match)
-    return value if 0.0 <= value <= 1.0 else 0.0
+    if match is None or float(match) > 1.0:
+        return None
+    return float(match)
 
 
 def llm_judge(
@@ -83,7 +86,7 @@ def llm_judge(
     """Make a check that asks a model to score the answer.
 
     If the model raises or its reply has no readable score, the check fails with
-    a score of 0.
+    a score of 0. An agent that crashed is not judged, so it costs no model call.
 
     Args:
         model: Any function that takes a prompt and returns the reply. See
@@ -107,11 +110,18 @@ def llm_judge(
     builder = build_prompt or _default_prompt(rubric)
 
     def check(case: Case, result: Result) -> CheckOutcome:
+        if result.crashed:  # there is no answer to pay a model to read
+            return CheckOutcome(name, False, 0.0, weight, "not judged: the agent crashed")
         try:
             reply = model(builder(case, result))
         except Exception as exc:
             return CheckOutcome(name, False, 0.0, weight, f"judge model error: {exc}")
-        score = parse_score(reply)
+        score = _read(str(reply))
+        if score is None:  # say so, or a judge that can't be read looks like a bad answer
+            said = one_line(str(reply), 100)
+            return CheckOutcome(
+                name, False, 0.0, weight, f"no score from 0 to 1 in the judge's reply: {said}"
+            )
         return CheckOutcome(name, score >= passing, score, weight, f"judge={score:.2f}")
 
     check.__name__ = name

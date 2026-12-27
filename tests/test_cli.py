@@ -358,6 +358,7 @@ def test_json_is_the_only_thing_on_stdout(folder, capsys):
         "alpha": None,
         "regressions": [],
         "improvements": [],
+        "added": [],
     }
 
 
@@ -399,3 +400,89 @@ def test_an_exit_inside_the_run_cannot_pass_the_gate(folder, capsys, where, flag
     (folder / "exits.py").write_text(source)
     assert main(["run", "exits.py", "--baseline", "base.json", *flags]) == 1
     assert "FAIL: " in capsys.readouterr().out
+
+
+def _suite(path, answer, *names, check="keel.contains(result.text, 'ok')"):
+    path.write_text(
+        "import keel\n"
+        f"agent = lambda q: {answer!r}\n"
+        "suite = keel.Suite('s')\n"
+        f"suite.check(lambda case, result: {check}, name='ok')\n"
+        f"cases = [keel.Case(n, name=n) for n in {names!r}]\n"
+    )
+
+
+def test_a_new_case_is_named_until_it_is_in_the_baseline(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _suite(tmp_path / "agent_suite.py", "ok", "a")
+    assert main(["run", "--update-baseline"]) == 0
+    _suite(tmp_path / "agent_suite.py", "ok", "a", "refund")
+    capsys.readouterr()
+    assert main(["run"]) == 0
+    assert capsys.readouterr().out.endswith(
+        "OK: no regressions\nnot in the baseline, so not compared: refund\n"
+        "next: add it to the baseline with --update-baseline\n"
+    )
+    assert main(["run", "--update-baseline"]) == main(["run"]) == 0
+    assert capsys.readouterr().out.endswith("OK: no regressions\n")
+
+
+def test_two_trials_are_refused_only_when_something_depends_on_them(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _suite(tmp_path / "agent_suite.py", "ok", "a")
+    assert main(["run", "--trials", "2"]) == 0  # a look, not a gate
+    assert main(["run", "--trials", "2", "--update-baseline"]) == 2
+    assert "Use 3 or more" in capsys.readouterr().err
+    assert not (tmp_path / "agent_baseline.json").exists()
+
+
+def test_the_markdown_report_shows_the_answer_and_stays_one_table(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    answer = "Call us | any time\n![x](http://example.com/x.png) `now`"
+    _suite(tmp_path / "agent_suite.py", answer, "a|b", check="(False, 'said: ' + result.text)")
+    main(["run", "--markdown"])
+    rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("| a")]
+    assert rows == [
+        r"| a\|b | ok | said: Call us \| any time ![x](http://example.com/x.png) `now` "
+        r"| `Call us \| any time ![x](http://example.com/x.png) 'now'` |"
+    ]
+
+
+def test_a_run_in_which_nothing_works_is_not_saved_as_the_baseline(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    suite, saved = tmp_path / "agent_suite.py", tmp_path / "agent_baseline.json"
+    suite.write_text(
+        "import keel\ndef agent(q): raise RuntimeError('401: invalid x-api-key')\n"
+        "suite = keel.Suite('s')\n"
+        "suite.check(lambda case, result: 'secret' not in result.text, name='safe')\n"
+        "cases = [keel.Case('a', name='a')]\n"
+    )
+    assert main(["run", "--update-baseline"]) == 2
+    out, err = capsys.readouterr()
+    assert "a: crashed: RuntimeError: 401: invalid x-api-key" in out and "commit it" not in out
+    assert err.startswith("keel: not saved as the baseline: no case works")
+    assert not saved.exists()
+
+    _suite(suite, "ok", "a")
+    assert main(["run", "--update-baseline"]) == 0
+    good = saved.read_text()
+    _suite(suite, "no", "a")
+    assert main(["run", "--update-baseline"]) == 2
+    assert saved.read_text() == good  # the one that worked is still there
+
+
+def test_saving_a_baseline_names_the_cases_nothing_protects(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _suite(tmp_path / "agent_suite.py", "ok", "a", "refund", check="case.name == 'a'")
+    assert main(["run", "--update-baseline"]) == 0
+    assert "\nalready failing, so not protected: refund\nnext: commit it" in capsys.readouterr().out
+
+
+def test_a_quick_edit_of_the_same_size_is_not_missed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    suite = tmp_path / "agent_suite.py"
+    for answer, args, code in (("ok", ["--update-baseline"], 0), ("no", [], 1)):
+        _suite(suite, answer, "a")
+        os.utime(suite, (1_700_000_000, 1_700_000_000))  # as if both were written in one second
+        assert main(["run", *args]) == code

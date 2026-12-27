@@ -23,7 +23,7 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .core import Case, CheckOutcome, Recorder, Result
@@ -51,8 +51,7 @@ class _Check:
 
 def _normalize(name: str, weight: float, raw: Any) -> CheckOutcome:
     if isinstance(raw, CheckOutcome):
-        raw.weight = weight
-        return raw
+        return replace(raw, name=name, weight=weight)
     if isinstance(raw, bool):
         return CheckOutcome(name, raw, 1.0 if raw else 0.0, weight)
     if isinstance(raw, (int, float)):
@@ -130,8 +129,8 @@ class Suite:
                 and a `Recorder`.
             trials: Runs per case. Use more than 1 when the same input can get
                 different answers.
-            concurrency: Agent calls at once. Above 1, a plain function runs in
-                threads, so it must be thread-safe.
+            concurrency: Agent calls at once. Above 1, plain functions run in
+                threads, so the agent and the checks must be thread-safe.
             timeout: Seconds before a call counts as a crash.
 
         Raises:
@@ -145,14 +144,12 @@ class Suite:
         if concurrency == 1 and timeout is None and not _is_async(agent):
             # The common local case needs no event loop or threads.
             self._validate(trials, concurrency, timeout)
-            return Report(
-                suite=self.name,
-                cases=[
-                    self._judge(i, case, t, _run_sync(agent, case))
-                    for i, case in enumerate(cases)
-                    for t in range(trials)
-                ],
-            )
+            runs = []
+            for i, case in enumerate(cases):
+                for t in range(trials):
+                    result = _run_sync(agent, case)
+                    runs.append(self._finished(i, case, t, result, self._judge(case, result)))
+            return Report(suite=self.name, cases=runs)
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -177,7 +174,11 @@ class Suite:
         async def one(index: int, case: Case, trial: int) -> CaseReport:
             async with limit:
                 result = await _run_agent(agent, case, timeout)
-            return self._judge(index, case, trial, result)
+                if concurrency == 1:
+                    outcomes = self._judge(case, result)
+                else:  # a slow check, such as a judge, must not hold up the other agent calls
+                    outcomes = await _in_thread(lambda: self._judge(case, result))
+            return self._finished(index, case, trial, result, outcomes)
 
         runs = [one(i, case, t) for i, case in enumerate(cases) for t in range(trials)]
         return Report(suite=self.name, cases=list(await asyncio.gather(*runs)))
@@ -191,11 +192,15 @@ class Suite:
         if timeout is not None and timeout <= 0:
             raise ValueError(f"timeout must be positive, got {timeout!r}")
 
-    def _judge(self, index: int, case: Case, trial: int, result: Result) -> CaseReport:
-        report = CaseReport(case, result, [c.run(case, result) for c in self.checks], index, trial)
+    def _judge(self, case: Case, result: Result) -> list[CheckOutcome]:
+        return [check.run(case, result) for check in self.checks]
+
+    def _finished(
+        self, index: int, case: Case, trial: int, result: Result, outcomes: list[CheckOutcome]
+    ) -> CaseReport:
         if self._on_run:
             self._on_run()
-        return report
+        return CaseReport(case, result, outcomes, index, trial)
 
 
 def _wants_recorder(agent: Callable) -> bool:
@@ -256,13 +261,14 @@ class _Crash:
 
 
 def _in_thread(fn: Callable[[], Any]) -> asyncio.Future:
-    """Run `fn` on its own daemon thread.
+    """Run `fn` on its own daemon thread, with this task's context variables.
 
     A sync agent that hangs past its timeout can't be killed. On a daemon thread
     it neither holds up the runs after it nor keeps the process alive at exit.
     """
     loop = asyncio.get_running_loop()
     future = loop.create_future()
+    context = contextvars.copy_context()
 
     def settle(value: Any, error: BaseException | None) -> None:
         if future.done():
@@ -274,7 +280,7 @@ def _in_thread(fn: Callable[[], Any]) -> asyncio.Future:
 
     def work() -> None:
         try:
-            value, error = fn(), None
+            value, error = context.run(fn), None
         except BaseException as exc:  # handed to the awaiting coroutine
             value, error = None, exc
         with contextlib.suppress(RuntimeError):  # loop closed: this run timed out long ago
@@ -289,8 +295,7 @@ async def _call(agent: Callable, case: Case, rec: Recorder) -> Any:
         args = (case.input, rec) if _wants_recorder(agent) else (case.input,)
         if _is_async(agent):
             return await agent(*args)
-        context = contextvars.copy_context()
-        raw = await _in_thread(lambda: context.run(agent, *args))
+        raw = await _in_thread(lambda: agent(*args))
         return await raw if inspect.isawaitable(raw) else raw
     except _CRASHES:
         return _Crash(traceback.format_exc(limit=3).strip())

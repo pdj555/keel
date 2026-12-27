@@ -97,7 +97,7 @@ def cheap(case, result):
 
 ## Speed
 
-Calls run one at a time. Raise `--concurrency` if your agent is async or thread-safe, and set `--timeout` so a hung call fails its case instead of holding up the run.
+Calls run one at a time. Raise `--concurrency` if your checks are thread-safe and your agent is thread-safe or async, and set `--timeout` so a hung call fails its case instead of holding up the run.
 
 ```bash
 keel run --concurrency 16 --timeout 60
