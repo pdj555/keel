@@ -220,13 +220,18 @@ figcaption { color: var(--muted); font-size: 16px; max-width: 68ch; }
 @media (min-width: 1240px) {
   article:has(.entry) { max-width: calc(1120px + 2 * var(--gutter)); }
   article:has(.entry) > :not(section, .overview) { max-width: 800px; }
-  :is(.item, .overview section) { display: grid; grid-template-columns: 280px minmax(0, 1fr); column-gap: 48px; align-items: start; }
+  :is(.item, .overview section) { display: grid; grid-template-columns: clamp(220px, 18vw - 3px, 256px) minmax(0, 1fr); column-gap: clamp(32px, 4vw - 18px, 40px); align-items: start; }
   .overview dl > div { grid-template-columns: 224px minmax(0, 1fr); }
   /* The name stays beside its details, on the first line of its signature. */
   .about { position: sticky; top: 24px; padding-top: 13px; font-size: 16px; }
   .about h2 { margin-top: -3px; }
   .item:has(> .call > .signature:not(.callable)) .about { padding-top: 0; }
   .call > :first-child { margin-top: 0; }
+  /* Wide enough for the longest example line at 1440. */
+  .call pre .line, .call > .callable { padding-inline: 16px; }
+}
+@media (min-width: 1240px) and (max-width: 1400px) {
+  article:has(.entry) { padding-right: 24px; }
 }
 
 /* Home: the waterline */
