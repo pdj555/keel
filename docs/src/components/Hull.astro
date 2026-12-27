@@ -1,0 +1,22 @@
+---
+// The home page headline. The waterline sits at the pass rate the recorded run reported.
+// The variants are hidden until a case is ticked, so the page reads right without CSS.
+import reference from "../reference.json";
+
+const runs = reference.halves.map((s) => {
+  const rate = Math.round(s.rate * 100);
+  const reset = s.now["password-reset"];
+  return {
+    state: `${reset}${s.now["cancel-plan"]}`,
+    rate: `The pass rate ${rate > 50 ? "rose to" : rate < 50 ? "fell to" : "stayed at"} ${rate}%.`,
+    cases: reset ? "Nothing broke." : "Password reset broke.",
+  };
+});
+---
+<div class="hull">
+  <h1>
+    <span class="above">{runs.map((r) => <span data-state={r.state} hidden={r.state !== "01"}>{r.rate}</span>)}</span>
+    <span class="below">{runs.map((r) => <span data-state={r.state} hidden={r.state !== "01"}>{r.cases}</span>)}</span>
+  </h1>
+  <div class="draft" aria-hidden="true">{[80, 60, 40, 20, 0].map((mark) => <span style={`--mark:${mark}`}>{mark}</span>)}</div>
+</div>

@@ -2,6 +2,7 @@
 import { getCollection } from "astro:content";
 import { Code } from "astro:components";
 import Halves from "../components/Halves.astro";
+import Hull from "../components/Hull.astro";
 import Page from "../layouts/Page.astro";
 
 const pages = (await getCollection("pages")).sort((a, b) => a.data.order - b.data.order);
@@ -10,9 +11,9 @@ const demo = "uvx --from https://github.com/pdj555/keel/archive/v0.4.0.tar.gz ke
 ---
 <Page title="keel" about={about} path="/">
   <article class="home">
-    <h1>The average held. Password reset broke.</h1>
+    <Hull />
     <p>keel compares your agent to a version you trust, one case at a time. If any case breaks, the build fails.</p>
-    <Halves>Tick a case to change the next run. The answers are scripted, and the verdicts are keel's own.</Halves>
+    <Halves>Tick a case to change the next run. The answers are scripted, and the verdicts are keel’s own.</Halves>
     <p>See it on your machine. It needs no key, and no model runs.</p>
     <Code code={demo} lang="bash" theme="css-variables" />
     <ul class="pages">
