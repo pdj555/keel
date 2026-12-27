@@ -41,6 +41,18 @@ class Diff:
     def score_delta(self) -> float:
         return self.score_after - self.score_before
 
+    def to_dict(self) -> dict[str, Any]:
+        """The verdict as plain data. `keel diff --json` prints it."""
+        return {
+            "ok": self.ok,
+            "score_before": self.score_before,
+            "score_after": self.score_after,
+            "threshold": self.threshold,
+            "alpha": self.alpha,
+            "regressions": self.regressions,
+            "improvements": self.improvements,
+        }
+
     def summary(self) -> str:
         """One verdict line, then one line per regression."""
 
@@ -88,13 +100,7 @@ def compare(
         raise ValueError(f"alpha must be between 0 and 1, got {alpha!r}")
     base = _load(baseline)
     curr = current.to_dict() if isinstance(current, Report) else current
-    k_base, k_curr = _trials(base), _trials(curr)
-    if k_base != k_curr:
-        # 4/5 against 0/1 is not significant, so a mismatch would hide breaks.
-        raise ValueError(
-            f"baseline ran {k_base} trial(s) per case, this run {k_curr}; "
-            "run with the same trials or update the baseline"
-        )
+    check_trials(trials_in(base), trials_in(curr))
     removed, pairs = _match(base, curr)
     sampled = any(row.get("trials", 1) > 1 for row in base.get("cases", []) + curr.get("cases", []))
     worse, better = (_by_count if sampled else _by_run)(pairs, threshold, alpha)
@@ -110,8 +116,18 @@ def compare(
     )
 
 
-def _trials(row: Row) -> int:
-    return max((case.get("trials", 1) for case in row.get("cases", [])), default=1)
+def trials_in(run: Row) -> int:
+    """Runs per case in a saved run."""
+    return max((case.get("trials", 1) for case in run.get("cases", [])), default=1)
+
+
+def check_trials(before: int, after: int) -> None:
+    if before != after:
+        # 4/5 against 0/1 is not significant, so a mismatch would hide breaks.
+        raise ValueError(
+            f"baseline ran {before} trial(s) per case, this run {after}; "
+            "run with the same trials or update the baseline"
+        )
 
 
 def _load(baseline: Report | dict | str) -> Row:

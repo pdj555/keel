@@ -3,7 +3,7 @@
 A regression gate for LLM agents. It fails the build when one case breaks, even if the average holds.
 
 ```console
-$ uvx --from https://github.com/pdj555/keel/archive/v0.3.0.tar.gz keel demo
+$ uvx --from https://github.com/pdj555/keel/archive/v0.4.0.tar.gz keel demo
 Pass rate: 50% before, 50% after
 FAIL: 1 regression
   password-reset: on_topic broke
@@ -15,10 +15,10 @@ Same pass rate before and after. One case got fixed and password reset broke. ke
 
 ```bash
 # zero dependencies
-pip install "keel-evals @ https://github.com/pdj555/keel/archive/v0.3.0.tar.gz"
+pip install "keel-evals @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
 
 # plus the Anthropic and OpenAI SDKs for judges
-pip install "keel-evals[all] @ https://github.com/pdj555/keel/archive/v0.3.0.tar.gz"
+pip install "keel-evals[all] @ https://github.com/pdj555/keel/archive/v0.4.0.tar.gz"
 ```
 
 ## Use
@@ -112,21 +112,25 @@ def test_agent_does_not_regress():
 
 The first run writes the baseline. Accept an intended change with `KEEL_UPDATE_BASELINE=1 pytest`.
 
-CLI, which exits 1 on regression:
+CLI:
 
 ```bash
-keel run suite.py --baseline baseline.json --trials 10 --concurrency 8 --timeout 60
+keel init                                              # write a starter suite
+keel run suite.py --baseline baseline.json --trials 10 # save a baseline, then compare to it
+keel run suite.py --case reset                         # run one case and show the answer
+keel diff before.json after.json                       # compare two saved runs
 ```
+
+Exit 1 always means a regression. A broken suite or a missing file exits 2. Use `--require-baseline` in CI so a mistyped path fails instead of starting over, and `--json` for a result another program can read.
 
 GitHub Action, which refuses to run without a committed baseline and writes the report to the job summary:
 
 ```yaml
 - uses: actions/checkout@v6
-- uses: pdj555/keel@v0.3.0
+- uses: pdj555/keel@v0.4.0
   with:
     suite: tests/agent_suite.py
     baseline: tests/agent_baseline.json
-    trials: 10
 ```
 
 A removed case or check fails the gate, as does any check that went from pass to fail, whatever the average did. Name cases if they may be reordered; unnamed cases match by position.
