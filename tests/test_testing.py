@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 
 import keel
@@ -129,13 +131,31 @@ def test_the_baseline_can_hold_more_trials_than_each_run(tmp_path):
 def test_a_baseline_no_later_run_could_use_stops_before_the_agent_is_called(
     tmp_path, trials, baseline_trials
 ):
-    with pytest.raises(ValueError, match=r"once|too few|trials"):
+    with pytest.raises(ValueError, match=r"can't compare|too few|trials"):
         _gate(
             lambda q: pytest.fail("called"),
             tmp_path / "b.json",
             trials=trials,
             baseline_trials=baseline_trials,
         )
+
+
+def test_a_saved_baseline_of_another_kind_stops_before_the_agent_is_called(tmp_path):
+    path = tmp_path / "b.json"
+    _gate(lambda q: "ok", path)
+    with pytest.raises(ValueError, match="can't compare 10 trials per case to a baseline of 1"):
+        _gate(lambda q: pytest.fail("called"), path, trials=10)
+
+
+def test_a_baseline_saved_with_fewer_trials_than_asked_for_is_a_warning(tmp_path):
+    path = tmp_path / "b.json"
+    _gate(lambda q: "ok", path, trials=5)
+    with pytest.warns(UserWarning, match="has 5 trials per case, not 30.*KEEL_UPDATE_BASELINE=1"):
+        assert _gate(lambda q: "ok", path, trials=5, baseline_trials=30).trials == 5
+    _gate(lambda q: "ok", path, trials=5, baseline_trials=30, update=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        _gate(lambda q: "ok", path, trials=5, baseline_trials=30)
 
 
 def test_a_run_in_which_nothing_works_is_not_saved(tmp_path):

@@ -26,7 +26,7 @@ import os
 import warnings
 from collections.abc import Iterable
 
-from .baseline import NOTHING_WORKS, check_trials, compare, unprotected
+from .baseline import NOTHING_WORKS, _load, check_trials, compare, count, trials_in, unprotected
 from .core import Case
 from .report import Report
 from .suite import Suite
@@ -61,7 +61,8 @@ def assert_no_regression(
             regression.
         trials: Runs per case.
         baseline_trials: Runs per case when this run is saved as the baseline.
-            Defaults to `trials`. More make every later comparison sharper.
+            Defaults to `trials`. More make every later comparison sharper. A
+            baseline you already have keeps its size until you update it.
         alpha: With trials, the most often an unchanged agent may fail the gate.
         concurrency: Agent calls at once.
         timeout: Seconds before a call counts as a crash.
@@ -83,7 +84,7 @@ def assert_no_regression(
 
     if baseline_trials is None:
         baseline_trials = trials
-    check_trials(baseline_trials, trials, alpha)  # before paying for the run
+    check_trials(baseline_trials, trials, alpha)
     exists = os.path.exists(baseline)
     saves = update or not exists
     if not (exists or update) and _is_set("CI"):
@@ -91,6 +92,16 @@ def assert_no_regression(
             f"no baseline at {os.fspath(baseline)}, so nothing was compared. "
             "Run this test once on your machine and commit the file it writes"
         )
+    before = None if saves else _load(baseline)
+    if before is not None:  # say what is wrong before paying for the run
+        held = trials_in(before)
+        check_trials(held, trials, alpha)
+        if held < baseline_trials:
+            warnings.warn(
+                f"keel: {os.fspath(baseline)} has {count(held, 'trial')} per case, not {baseline_trials}. "
+                "Save it again with KEEL_UPDATE_BASELINE=1",
+                stacklevel=2,
+            )
     report = suite.evaluate(
         cases,
         agent,
@@ -99,14 +110,14 @@ def assert_no_regression(
         timeout=timeout,
     )
 
-    if saves:
+    if before is None:
         if len(unprotected(report)) == report.n:
             raise AssertionError(f"{NOTHING_WORKS}:\n{report.to_markdown()}")
         os.makedirs(os.path.dirname(baseline) or ".", exist_ok=True)
         report.save(baseline)
         return report
 
-    diff = compare(baseline, report, threshold=threshold, alpha=alpha)
+    diff = compare(before, report, threshold=threshold, alpha=alpha)
     if not diff.ok:
         raise AssertionError("keel detected a regression:\n" + diff.to_markdown())
     if diff.added:

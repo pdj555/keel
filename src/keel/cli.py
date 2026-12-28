@@ -112,11 +112,17 @@ def _run(args) -> int:
     # Only a baseline you ask for is written. The one beside the suite is never created by surprise.
     saves = args.update_baseline or (args.baseline and not exists)
     baseline = _read(path) if exists else None
-    trials = args.trials or (trials_in(baseline) if baseline else 1)
+    held = trials_in(baseline) if baseline else 1
+    trials = args.trials or held
     if args.update_baseline:
         baseline = None  # nothing to compare against; this run replaces it
     if baseline:  # say what is wrong before paying for the run
-        check_trials(trials_in(baseline), trials, args.alpha)
+        if trials != held and 1 in (trials, held):
+            raise CannotRun(
+                f"{path} was saved with --trials {held}, not {trials}. "
+                "Drop --trials to match it, or add --update-baseline to replace it"
+            )
+        check_trials(held, trials, args.alpha)
     elif saves:
         check_power(trials, args.alpha)
 
@@ -149,12 +155,14 @@ def _run(args) -> int:
         elif diff:
             print(f"\ncompared to {path}")
             _print_verdict(diff)
+            update = f"--trials {held} --update-baseline" if trials < held else "--update-baseline"
             if not diff.ok:
-                print("next: fix the agent, or accept this run with --update-baseline")
+                print(f"next: fix the agent, or accept this run with {update}")
             elif diff.added:
-                print("next: add it to the baseline with --update-baseline")
+                print(f"next: add it to the baseline with {update}")
         elif saves and not useless:
-            print(f"baseline {'updated' if exists else 'created'}: {path}")
+            smaller = f", from {held} trials to {trials}" if trials < held else ""
+            print(f"baseline {'updated' if exists else 'created'}: {path}{smaller}")
             if failing:
                 print(f"already failing, so not protected: {some(failing)}")
             print("next: commit it. Later runs are compared to it")

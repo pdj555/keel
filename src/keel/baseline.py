@@ -80,9 +80,6 @@ class Diff:
     def summary(self) -> str:
         """The verdict in one line, then one line per regression, then what was not compared."""
 
-        def count(n: int, word: str) -> str:
-            return f"{n} {word}" + ("" if n == 1 else "s")
-
         if self.ok:
             head = "OK: no regressions"
             if self.improvements:
@@ -116,6 +113,10 @@ class Diff:
         return "\n".join(lines)
 
 
+def count(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def some(items: list[str], most: int = 5) -> str:
     return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
 
@@ -142,7 +143,7 @@ def compare(
 
     Raises:
         ValueError: One run per case was compared to several, or there were too
-            few to show that a case broke, or `alpha` is not between 0 and 1.
+            few trials, or `alpha` is not between 0 and 1.
 
     Example:
         suite.evaluate(cases, agent).save("baseline.json")
@@ -174,17 +175,13 @@ def trials_in(run: Row) -> int:
     return max((case.get("trials", 1) for case in run.get("cases", [])), default=1)
 
 
-def _times(n: int) -> str:
-    return "once" if n == 1 else f"{n} times"
-
-
 def check_trials(before: int, after: int, alpha: float) -> None:
     """Refuse two runs that can't be compared. Beyond that, they need not be the same size."""
     if before != after and 1 in (before, after):
         # One run per case is compared on scores, several on pass counts.
         raise ValueError(
-            f"the baseline ran each case {_times(before)} and this run {_times(after)}. "
-            "One run can't be compared to several: change --trials, or save the baseline again"
+            f"can't compare {count(after, 'trial')} per case to a baseline of {before}. "
+            "One run is judged on its score, several on how often they passed"
         )
     check_power(min(before, after), alpha)
 
@@ -192,8 +189,8 @@ def check_trials(before: int, after: int, alpha: float) -> None:
 def check_power(trials: int, alpha: float) -> None:
     fewest = stats.fewest_trials(alpha)
     if 1 < trials < fewest:
-        # Even a case that goes from always passing to never passing would not fail the gate.
-        raise ValueError(f"{trials} trials are too few to show that a case broke. Use {fewest} or more")
+        # Against as many, even a case that goes from always passing to never passing would not fail.
+        raise ValueError(f"{trials} trials are too few. Use {fewest} or more")
 
 
 def unprotected(report: Report) -> list[str]:

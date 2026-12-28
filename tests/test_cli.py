@@ -189,7 +189,7 @@ def test_trials_follow_the_baseline_and_one_run_against_several_stops_before_the
     assert "2 cases x 3 trials" in capsys.readouterr().out
     assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "1"]) == 2
     out, err = capsys.readouterr()
-    assert out == "" and "the baseline ran each case 3 times and this run once" in err
+    assert out == "" and "base.json was saved with --trials 3, not 1. Drop --trials to match it" in err
     assert main(["run", "suite.py", "--baseline", "base.json", "--update-baseline"]) == 0
     assert json.loads((folder / "base.json").read_text())["cases"][0]["trials"] == 3
     assert main(["run", "suite.py", "--baseline", "base.json", "--update-baseline", "--trials", "1"]) == 0
@@ -206,6 +206,33 @@ def test_a_run_can_use_fewer_trials_than_its_baseline(folder, capsys):
     assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "2"]) == 2
     out, err = capsys.readouterr()
     assert out == "" and "2 trials are too few" in err
+
+
+def test_a_bigger_baseline_is_not_replaced_by_a_smaller_one_unawares(folder, capsys):
+    def run(*args):
+        code = main(["run", "suite.py", "--baseline", "base.json", *args])
+        return code, capsys.readouterr().out
+
+    suite = (folder / "suite.py").read_text()
+    code, out = run("--trials", "30")
+    assert code == 0 and "baseline created: base.json\n" in out
+
+    # What keel says to do next keeps the size of the baseline.
+    (folder / "suite.py").write_text(suite + "\nagent = lambda q: q if q == cases[0].input else 1 / 0\n")
+    code, out = run("--trials", "5")
+    assert code == 1 and "accept this run with --trials 30 --update-baseline\n" in out
+    code, out = run()
+    assert code == 1 and "accept this run with --update-baseline\n" in out
+    (folder / "suite.py").write_text(suite + "\ncases.append(keel.Case('new', name='new', expected='new'))\n")
+    code, out = run("--trials", "5")
+    assert code == 0 and "add it to the baseline with --trials 30 --update-baseline\n" in out
+
+    # Shrinking it is allowed, and said.
+    (folder / "suite.py").write_text(suite)
+    code, out = run("--trials", "5", "--update-baseline")
+    assert code == 0 and "baseline updated: base.json, from 30 trials to 5\n" in out
+    code, out = run("--trials", "30", "--update-baseline")
+    assert code == 0 and "baseline updated: base.json\n" in out
 
 
 def test_require_baseline_refuses_to_create_one(folder, capsys):

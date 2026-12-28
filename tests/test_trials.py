@@ -213,7 +213,7 @@ def test_one_unsteady_case_in_a_steady_suite_stays_under_alpha(rate):
 
 
 def test_trials_too_few_to_show_a_break_are_refused():
-    with pytest.raises(ValueError, match=r"2 trials are too few .* Use 3 or more"):
+    with pytest.raises(ValueError, match=r"2 trials are too few\. Use 3 or more"):
         keel.compare(_passes([2], 2), _passes([0], 2))
     with pytest.raises(ValueError, match="Use 5 or more"):
         keel.compare(_passes([4], 4), _passes([0], 4), alpha=0.01)

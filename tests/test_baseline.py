@@ -242,9 +242,9 @@ def test_one_run_is_never_compared_to_several():
     s.check(lambda case, result: True, name="ok")
     five = s.evaluate([keel.Case(1)], lambda x: x, trials=5)
     one = s.evaluate([keel.Case(1)], lambda x: x)
-    with pytest.raises(ValueError, match="the baseline ran each case 5 times and this run once"):
+    with pytest.raises(ValueError, match="can't compare 1 trial per case to a baseline of 5"):
         keel.compare(five, one)
-    with pytest.raises(ValueError, match="the baseline ran each case once and this run 5 times"):
+    with pytest.raises(ValueError, match="can't compare 5 trials per case to a baseline of 1"):
         keel.compare(one, five)
 
 

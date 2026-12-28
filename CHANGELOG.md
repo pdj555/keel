@@ -7,7 +7,12 @@ All notable changes to keel are documented here. Format loosely follows
 
 ### Added
 - A baseline can have more trials than each run: `keel run --trials 50 --update-baseline` once, then `keel run --trials 10`. It was refused, so a better baseline meant paying for more runs on every build. In a simulated suite of 20 cases, a fall from 95% to 50% in one case now fails 66% of builds, up from 45%, for the same runs per build. The false-alarm limit has not changed.
-- `baseline_trials` on `assert_no_regression`.
+- `baseline_trials` on `assert_no_regression`. It warns if the saved baseline has fewer.
+
+### Changed
+- A run whose `--trials` differs from the baseline's is compared, not refused. Fewer trials catch less. One run is still never compared to several.
+- Saving a smaller baseline over a bigger one says so.
+- `assert_no_regression` reads the baseline before it calls the agent, so one it can't use costs nothing.
 
 ## [0.5.0]
 

@@ -16,7 +16,7 @@ inputs:
     description: Score drop that counts as a regression.
     default: "0.05"
   trials:
-    description: Runs per case. Leave empty to use what the baseline used, or set fewer than a large baseline has. Above 1, cases are compared on pass counts with exact tests, so one bad draw from a sampled agent cannot fail the build.
+    description: Runs per case. Leave empty to use what the baseline used. A run can use fewer. Above 1, cases are compared on pass counts with exact tests, so one bad draw from a sampled agent cannot fail the build.
     default: ""
   alpha:
     description: With trials, the most often an unchanged agent may fail the gate.
