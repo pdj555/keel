@@ -6,7 +6,8 @@ reported per case, so a fix elsewhere can't hide a break.
 With one run per case, a case regresses when it stops passing or its score
 drops by more than `threshold`. With `trials`, a case regresses only when its
 pass count drops significantly (exact tests, see `keel.stats`): an unchanged
-sampled agent fails the gate with probability at most `alpha`.
+sampled agent fails the gate with probability at most `alpha`. The baseline can
+have more trials than the run. It is paid for once and judges every later run.
 """
 
 from __future__ import annotations
@@ -79,9 +80,6 @@ class Diff:
     def summary(self) -> str:
         """The verdict in one line, then one line per regression, then what was not compared."""
 
-        def count(n: int, word: str) -> str:
-            return f"{n} {word}" + ("" if n == 1 else "s")
-
         if self.ok:
             head = "OK: no regressions"
             if self.improvements:
@@ -115,6 +113,10 @@ class Diff:
         return "\n".join(lines)
 
 
+def count(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def some(items: list[str], most: int = 5) -> str:
     return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
 
@@ -140,8 +142,8 @@ def compare(
         alpha: With trials, the most often an unchanged agent may fail the gate.
 
     Raises:
-        ValueError: The two runs used different trials, or too few to show that a
-            case broke, or `alpha` is not between 0 and 1.
+        ValueError: One run per case was compared to several, or there were too
+            few trials, or `alpha` is not between 0 and 1.
 
     Example:
         suite.evaluate(cases, agent).save("baseline.json")
@@ -153,8 +155,7 @@ def compare(
         raise ValueError(f"alpha must be between 0 and 1, got {alpha!r}")
     base = _load(baseline)
     curr = current.to_dict() if isinstance(current, Report) else current
-    check_trials(trials_in(base), trials_in(curr))
-    check_power(trials_in(curr), alpha)
+    check_trials(trials_in(base), trials_in(curr), alpha)
     removed, added, pairs = _match(base, curr)
     sampled = any(row.get("trials", 1) > 1 for row in base.get("cases", []) + curr.get("cases", []))
     worse, better = (_by_count if sampled else _by_run)(pairs, threshold, alpha)
@@ -174,24 +175,22 @@ def trials_in(run: Row) -> int:
     return max((case.get("trials", 1) for case in run.get("cases", [])), default=1)
 
 
-def _times(n: int) -> str:
-    return "once" if n == 1 else f"{n} times"
-
-
-def check_trials(before: int, after: int) -> None:
-    if before != after:
-        # 4/5 against 0/1 is not significant, so a mismatch would hide breaks.
+def check_trials(before: int, after: int, alpha: float) -> None:
+    """Refuse two runs that can't be compared. Beyond that, they need not be the same size."""
+    if before != after and 1 in (before, after):
+        # One run per case is compared on scores, several on pass counts.
         raise ValueError(
-            f"the baseline ran each case {_times(before)} and this run {_times(after)}; "
-            "use the same trials or update the baseline"
+            f"can't compare {count(after, 'trial')} per case to a baseline of {before}. "
+            "One run is judged on its score, several on how often they passed"
         )
+    check_power(min(before, after), alpha)
 
 
 def check_power(trials: int, alpha: float) -> None:
     fewest = stats.fewest_trials(alpha)
     if 1 < trials < fewest:
-        # Even a case that goes from always passing to never passing would not fail the gate.
-        raise ValueError(f"{trials} trials are too few to show that a case broke. Use {fewest} or more")
+        # Against as many, even a case that goes from always passing to never passing would not fail.
+        raise ValueError(f"{trials} trials are too few. Use {fewest} or more")
 
 
 def unprotected(report: Report) -> list[str]:
