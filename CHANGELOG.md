@@ -5,6 +5,10 @@ All notable changes to keel are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- A baseline can have more trials than each run: `keel run --trials 50 --update-baseline` once, then `keel run --trials 10`. It was refused, so a better baseline meant paying for more runs on every build. In a simulated suite of 20 cases, a fall from 95% to 50% in one case now fails 66% of builds, up from 45%, for the same runs per build. The false-alarm limit has not changed.
+- `baseline_trials` on `assert_no_regression`.
+
 ## [0.5.0]
 
 ### Added

@@ -165,11 +165,11 @@ def test_rates_run_from_the_one_file_the_docs_link_to(tmp_path):
     # Readers open rates.py on GitHub and run it with only keel installed.
     (tmp_path / "rates.py").write_bytes((ROOT / "docs" / "rates.py").read_bytes())
     script = "import sys, rates; assert 'pytest' not in sys.modules"
-    script += "; print([rates.failures('nothing changed', t, range(100)) for t in (1, 10)])"
+    script += "; print([rates.failures('nothing changed', *size, range(100)) for size in rates.SIZES])"
     code, out = shell(f'python -c "{script}"', tmp_path)
     assert code == 0, out
-    one, ten = json.loads(out)
-    assert one > 70 and ten <= 5
+    one, *several = json.loads(out)
+    assert one > 70 and max(several) <= 5
 
 
 def test_the_action_is_shown_at_this_version():

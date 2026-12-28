@@ -116,6 +116,28 @@ def test_too_few_trials_stop_before_the_agent_is_called(tmp_path):
         _gate(lambda q: pytest.fail("called"), tmp_path / "b.json", trials=2)
 
 
+def test_the_baseline_can_hold_more_trials_than_each_run(tmp_path):
+    path = tmp_path / "b.json"
+    assert _gate(lambda q: "ok", path, trials=5, baseline_trials=30).trials == 30  # saved
+    assert _gate(lambda q: "ok", path, trials=5, baseline_trials=30).trials == 5  # compared
+    with pytest.raises(AssertionError, match=r"30/30 -> 0/5"):
+        _gate(lambda q: "no", path, trials=5, baseline_trials=30)
+    assert _gate(lambda q: "ok", path, trials=5, baseline_trials=30, update=True).trials == 30
+
+
+@pytest.mark.parametrize(("trials", "baseline_trials"), [(10, 1), (1, 30), (10, 2), (10, 0)])
+def test_a_baseline_no_later_run_could_use_stops_before_the_agent_is_called(
+    tmp_path, trials, baseline_trials
+):
+    with pytest.raises(ValueError, match=r"once|too few|trials"):
+        _gate(
+            lambda q: pytest.fail("called"),
+            tmp_path / "b.json",
+            trials=trials,
+            baseline_trials=baseline_trials,
+        )
+
+
 def test_a_run_in_which_nothing_works_is_not_saved(tmp_path):
     with pytest.raises(AssertionError, match="no case works"):
         _gate(lambda q: 1 / 0, tmp_path / "b.json")

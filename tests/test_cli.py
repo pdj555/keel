@@ -182,18 +182,30 @@ def test_a_malformed_saved_run_is_not_reported_as_a_regression(folder, capsys):
     assert main(["diff", "base.json", "base.json"]) == 2
 
 
-def test_trials_follow_the_baseline_and_a_mismatch_stops_before_the_agent_runs(folder, capsys):
+def test_trials_follow_the_baseline_and_one_run_against_several_stops_before_the_agent_runs(folder, capsys):
     assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "3"]) == 0
     capsys.readouterr()
     assert main(["run", "suite.py", "--baseline", "base.json"]) == 0
     assert "2 cases x 3 trials" in capsys.readouterr().out
-    assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "5"]) == 2
+    assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "1"]) == 2
     out, err = capsys.readouterr()
-    assert out == "" and "base.json was saved with --trials 3, not 5" in err
+    assert out == "" and "the baseline ran each case 3 times and this run once" in err
     assert main(["run", "suite.py", "--baseline", "base.json", "--update-baseline"]) == 0
     assert json.loads((folder / "base.json").read_text())["cases"][0]["trials"] == 3
     assert main(["run", "suite.py", "--baseline", "base.json", "--update-baseline", "--trials", "1"]) == 0
     assert "trials" not in json.loads((folder / "base.json").read_text())["cases"][0]
+
+
+def test_a_run_can_use_fewer_trials_than_its_baseline(folder, capsys):
+    assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "30"]) == 0
+    capsys.readouterr()
+    assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "5"]) == 0
+    out = capsys.readouterr().out
+    assert "2 cases x 5 trials" in out and "OK: no regressions" in out
+    assert json.loads((folder / "base.json").read_text())["cases"][0]["trials"] == 30
+    assert main(["run", "suite.py", "--baseline", "base.json", "--trials", "2"]) == 2
+    out, err = capsys.readouterr()
+    assert out == "" and "2 trials are too few" in err
 
 
 def test_require_baseline_refuses_to_create_one(folder, capsys):

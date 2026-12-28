@@ -38,15 +38,33 @@ More trials catch smaller falls.
 
 keel refuses two trials, because they can't show that anything broke. Start with 10. Each trial calls the agent once per case, so 20 cases at 10 trials is 200 calls.
 
+## Save a bigger baseline
+
+You pay for the baseline once, and every build is compared to it. So give it more trials than each build. Save it once, on a version you trust:
+
+```bash
+keel run --trials 50 --update-baseline
+```
+
+Then, on every build:
+
+```bash
+keel run --trials 10
+```
+
+Each build costs the same as before and catches more. In the Action, set `trials: 10`. In pytest, pass `trials=10, baseline_trials=50`. Without `--trials`, a run uses as many as the baseline has.
+
 ## How often it is wrong
 
 I simulated 20 cases that each pass 80 to 100% of the time.
 
-| What happens | One run | 10 trials | 20 trials |
-| --- | --- | --- | --- |
-| Nothing changed, but the build fails | 77% | 2% | 2% |
-| Every case passes 15 points less often, and the build fails | 100% | 98% | 100% |
-| One case falls from 95% to 30%, and the build fails | 91% | 80% | 99% |
+| Runs per case in the baseline | 1 | 10 | 20 | 50 |
+| --- | --- | --- | --- | --- |
+| Runs per case in each build | 1 | 10 | 20 | 10 |
+| Nothing changed, but the build fails | 77% | 2% | 2% | 2% |
+| Every case passes 15 points less often, and the build fails | 100% | 98% | 100% | 100% |
+| One case falls from 95% to 50%, and the build fails | 86% | 45% | 82% | 66% |
+| One case falls from 95% to 30%, and the build fails | 91% | 80% | 99% | 94% |
 
 One run looks sensitive because it fails almost everything. These are shares of 2,000 seeded simulations, rounded. You can [run them yourself](https://github.com/pdj555/keel/blob/main/docs/rates.py).
 
@@ -57,4 +75,4 @@ Each case gets Fisher's exact test on its pass counts. If more than one case var
 ## Limits
 
 - Each run must be a fresh one. If a cache returns the same answer ten times, that is one run.
-- The baseline is a sample too. A lucky one makes every later run look worse. If code that has not changed keeps failing, save the baseline again with more trials.
+- The baseline is a sample too. A lucky one makes every later run look worse. At 10 trials, about 3 baselines in 100 failed an unchanged agent on more than a fifth of its builds. At 50, none of 400 did.

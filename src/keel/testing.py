@@ -16,7 +16,8 @@ Update the baseline intentionally when a change is a real improvement:
 
     KEEL_UPDATE_BASELINE=1 pytest
 
-For a sampled agent, pass `trials=10` so one bad draw cannot fail the test.
+For a sampled agent, pass `trials=10` so one bad draw cannot fail the test. Add
+`baseline_trials=50` to catch smaller falls at the same cost per run.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import os
 import warnings
 from collections.abc import Iterable
 
-from .baseline import NOTHING_WORKS, check_power, compare, unprotected
+from .baseline import NOTHING_WORKS, check_trials, compare, unprotected
 from .core import Case
 from .report import Report
 from .suite import Suite
@@ -39,6 +40,7 @@ def assert_no_regression(
     *,
     threshold: float = 0.05,
     trials: int = 1,
+    baseline_trials: int | None = None,
     alpha: float = 0.05,
     concurrency: int = 1,
     timeout: float | None = None,
@@ -58,6 +60,8 @@ def assert_no_regression(
         threshold: With one run per case, the score drop that counts as a
             regression.
         trials: Runs per case.
+        baseline_trials: Runs per case when this run is saved as the baseline.
+            Defaults to `trials`. More make every later comparison sharper.
         alpha: With trials, the most often an unchanged agent may fail the gate.
         concurrency: Agent calls at once.
         timeout: Seconds before a call counts as a crash.
@@ -70,21 +74,32 @@ def assert_no_regression(
 
     Example:
         def test_agent_did_not_regress():
-            keel.assert_no_regression(suite, cases, agent, "agent_baseline.json", trials=10)
+            keel.assert_no_regression(
+                suite, cases, agent, "agent_baseline.json", trials=10, baseline_trials=50
+            )
     """
     if update is None:
         update = _is_set("KEEL_UPDATE_BASELINE")
 
-    check_power(trials, alpha)  # before paying for the run
+    if baseline_trials is None:
+        baseline_trials = trials
+    check_trials(baseline_trials, trials, alpha)  # before paying for the run
     exists = os.path.exists(baseline)
+    saves = update or not exists
     if not (exists or update) and _is_set("CI"):
         raise AssertionError(
             f"no baseline at {os.fspath(baseline)}, so nothing was compared. "
             "Run this test once on your machine and commit the file it writes"
         )
-    report = suite.evaluate(cases, agent, trials=trials, concurrency=concurrency, timeout=timeout)
+    report = suite.evaluate(
+        cases,
+        agent,
+        trials=baseline_trials if saves else trials,
+        concurrency=concurrency,
+        timeout=timeout,
+    )
 
-    if update or not exists:
+    if saves:
         if len(unprotected(report)) == report.n:
             raise AssertionError(f"{NOTHING_WORKS}:\n{report.to_markdown()}")
         os.makedirs(os.path.dirname(baseline) or ".", exist_ok=True)

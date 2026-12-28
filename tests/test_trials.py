@@ -217,3 +217,48 @@ def test_trials_too_few_to_show_a_break_are_refused():
         keel.compare(_passes([2], 2), _passes([0], 2))
     with pytest.raises(ValueError, match="Use 5 or more"):
         keel.compare(_passes([4], 4), _passes([0], 4), alpha=0.01)
+
+
+def test_a_bigger_baseline_catches_more_with_the_same_runs_per_build():
+    before = [*RATES[:3], 0.95, *RATES[4:]]
+    after = [*RATES[:3], 0.50, *RATES[4:]]
+
+    def caught(baseline_trials):
+        found = 0
+        for seed in range(200):
+            rng = random.Random(seed)
+            diff = keel.compare(flaky(before, baseline_trials, rng), flaky(after, 10, rng))
+            found += any(line.startswith("c3:") for line in diff.regressions)
+        return found / 200
+
+    assert caught(50) >= caught(10) + 0.15
+
+
+def _alarms(rate, before, after):
+    """For each count a baseline can have: its chance, and how often an unchanged agent then fails.
+
+    One case passes at `rate` and four always pass. Exact, over every possible pair of runs."""
+
+    def chance(k, n):
+        return comb(n, k) * rate**k * (1 - rate) ** (n - k)
+
+    runs = [_passes([k] + [after] * 4, after) for k in range(after + 1)]
+    for b in range(before + 1):
+        baseline = _passes([b] + [before] * 4, before)
+        yield (
+            chance(b, before),
+            sum(chance(a, after) for a, run in enumerate(runs) if not keel.compare(baseline, run).ok),
+        )
+
+
+@pytest.mark.parametrize(("before", "after"), [(30, 10), (50, 5), (10, 30)])
+@pytest.mark.parametrize("rate", [0.5, 0.8, 0.95])
+def test_unequal_trials_stay_under_alpha(before, after, rate):
+    """The exact chance that an unchanged agent fails the gate."""
+    assert sum(p * alarm for p, alarm in _alarms(rate, before, after)) <= 0.05
+
+
+def test_too_few_trials_on_either_side_are_refused():
+    for before, after in ((30, 2), (2, 30)):
+        with pytest.raises(ValueError, match="2 trials are too few"):
+            keel.compare(_passes([before], before), _passes([after], after))

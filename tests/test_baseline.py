@@ -237,13 +237,15 @@ def test_alpha_outside_zero_one_is_rejected():
             keel.compare(report, report, alpha=alpha)
 
 
-def test_mismatched_trials_are_rejected_not_silently_weaker():
+def test_one_run_is_never_compared_to_several():
     s = keel.Suite("s")
     s.check(lambda case, result: True, name="ok")
     five = s.evaluate([keel.Case(1)], lambda x: x, trials=5)
     one = s.evaluate([keel.Case(1)], lambda x: x)
-    with pytest.raises(ValueError, match="trial"):
+    with pytest.raises(ValueError, match="the baseline ran each case 5 times and this run once"):
         keel.compare(five, one)
+    with pytest.raises(ValueError, match="the baseline ran each case once and this run 5 times"):
+        keel.compare(one, five)
 
 
 def test_a_drop_of_exactly_the_threshold_is_not_a_regression():

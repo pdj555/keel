@@ -34,7 +34,7 @@ from dataclasses import replace
 from typing import Any, NoReturn
 
 from . import __version__, demo
-from .baseline import NOTHING_WORKS, Diff, check_power, compare, some, trials_in, unprotected
+from .baseline import NOTHING_WORKS, Diff, check_power, check_trials, compare, some, trials_in, unprotected
 from .core import Case
 from .report import Report, one_line, printable
 
@@ -115,12 +115,9 @@ def _run(args) -> int:
     trials = args.trials or (trials_in(baseline) if baseline else 1)
     if args.update_baseline:
         baseline = None  # nothing to compare against; this run replaces it
-    if baseline and trials != trials_in(baseline):  # say so before paying for the run
-        raise CannotRun(
-            f"{path} was saved with --trials {trials_in(baseline)}, not {trials}. "
-            "Drop --trials to match it, or add --update-baseline to replace it"
-        )
-    if baseline or saves:
+    if baseline:  # say what is wrong before paying for the run
+        check_trials(trials_in(baseline), trials, args.alpha)
+    elif saves:
         check_power(trials, args.alpha)
 
     # With --json, whatever the suite or agent prints goes to stderr.
@@ -450,6 +447,7 @@ def build_parser() -> _Parser:
         ("keel run --update-baseline", "run the suite and save the baseline"),
         ("keel run", "run it again and compare"),
         ("keel run --case reset", "run one case and show the whole answer"),
+        ("keel run --trials 50 --update-baseline", "save a baseline of 50 runs per case"),
         ("keel run --trials 10 --concurrency 8", "run each case ten times, eight at once"),
         ("keel run --require-baseline", "in CI, fail if there is no baseline"),
     )
