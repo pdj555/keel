@@ -57,7 +57,7 @@ def test_not_contains_flags_banned_strings_case_insensitively():
 
 
 def test_regex_matches_anywhere_case_insensitively_by_default():
-    assert regex("Order #12345 shipped", r"#\d+")
+    assert regex("Order #12345 is ready", r"#\d+")
     assert regex("ERROR: tool failed", r"error:")
     assert not regex("all good", r"error:")
 

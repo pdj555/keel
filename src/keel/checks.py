@@ -69,7 +69,7 @@ def regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool:
         flags: Flags from `re`. Pass 0 to match case.
 
     Example:
-        keel.regex("Order A-1042 shipped", r"[A-Z]-\d{4}")  # True
+        keel.regex("Order A-1042 is ready", r"[A-Z]-\d{4}")  # True
     """
     return re.search(pattern, text or "", flags) is not None
 

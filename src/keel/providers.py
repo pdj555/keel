@@ -139,7 +139,7 @@ def openrouter(
 ) -> Model:
     """Any model on OpenRouter, as `provider/model`. Reads `OPENROUTER_API_KEY`.
 
-    The default is an alias that moves when the provider ships a new model, which
+    The default is an alias that moves when the provider releases a new model, which
     can move your scores.
 
     Args:
