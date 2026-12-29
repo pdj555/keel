@@ -2,8 +2,8 @@
 
 String checks catch a lot, but some qualities are subjective: is the answer
 helpful, is the tone right, did it actually follow the instruction. For those you
-want a model to grade the output. keel does not ship an API client and does not
-make network calls. You bring any callable `model(prompt) -> response_text`
+want a model to grade the output. This module makes no network calls of its
+own. You bring any callable `model(prompt) -> response_text`
 (OpenAI, Anthropic, a local model, a stub in tests) and keel handles the
 prompting, parsing, and scoring.
 

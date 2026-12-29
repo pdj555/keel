@@ -643,7 +643,7 @@
       "pattern": "A regular expression.",
       "flags": "Flags from `re`. Pass 0 to match case."
      },
-     "example": "keel.regex(\"Order A-1042 shipped\", r\"[A-Z]-\\d{4}\")  # True",
+     "example": "keel.regex(\"Order A-1042 is ready\", r\"[A-Z]-\\d{4}\")  # True",
      "signature": "keel.regex(text: str, pattern: str, flags: int = re.IGNORECASE) -> bool"
     },
     {
@@ -1019,7 +1019,7 @@
      "id": "providers-openrouter",
      "text": [
       "Any model on OpenRouter, as `provider/model`. Reads `OPENROUTER_API_KEY`.",
-      "The default is an alias that moves when the provider ships a new model, which can move your scores."
+      "The default is an alias that moves when the provider releases a new model, which can move your scores."
      ],
      "about": {
       "model": "Model ID. Pin it in CI.",

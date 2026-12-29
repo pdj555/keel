@@ -1,4 +1,4 @@
-"""keel quickstart: catch an agent regression before it ships.
+"""keel quickstart: catch an agent regression before your users do.
 
 Run it:  python examples/quickstart.py
 
@@ -67,7 +67,7 @@ def main():
     print(base.summary())
     base.save("baseline.json")
 
-    print("\n--- ship a 'small' refactor (agent_v2) and re-check ---\n")
+    print("\n--- make a 'small' refactor (agent_v2) and re-check ---\n")
 
     # 2. Evaluate the changed version and diff it against the baseline.
     after = suite.evaluate(cases, agent_v2)
